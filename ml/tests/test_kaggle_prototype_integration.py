@@ -28,15 +28,25 @@ TESTS_DIR = os.path.dirname(__file__)
 ML_DIR = os.path.abspath(os.path.join(TESTS_DIR, ".."))
 PROTOTYPE_DIR = os.path.join(ML_DIR, "kaggle_prototype")
 
+sys.path.insert(0, ML_DIR)
 sys.path.insert(0, PROTOTYPE_DIR)
 
-from kaggle_feature_pipeline import (
-    extract_kaggle_behavioural_features,
-    load_feature_columns,
-    construct_card_key,
-    CATEGORICAL_COLS
-)
-from prototype_scorer import KaggleBehaviouralScorer
+try:
+    from kaggle_prototype.kaggle_feature_pipeline import (
+        extract_kaggle_behavioural_features,
+        load_feature_columns,
+        construct_card_key,
+        CATEGORICAL_COLS
+    )
+    from kaggle_prototype.prototype_scorer import KaggleBehaviouralScorer
+except ImportError:
+    from kaggle_feature_pipeline import (
+        extract_kaggle_behavioural_features,
+        load_feature_columns,
+        construct_card_key,
+        CATEGORICAL_COLS
+    )
+    from prototype_scorer import KaggleBehaviouralScorer
 
 MODEL_FILE = os.path.join(PROTOTYPE_DIR, "behavioural_xgboost.json")
 CATALOG_FILE = os.path.join(PROTOTYPE_DIR, "feature_columns.json")
@@ -102,7 +112,7 @@ class TestFeatureCountAndOrdering(unittest.TestCase):
         base_features = [c for c in self.feature_columns if c not in [
             "prior_card_count", "prior_amount_mean", "amount_deviation", "time_sin", "time_cos"
         ]]
-        data = {col: [0.0] for col in base_features}
+        data: dict[str, list[object]] = {col: [0.0] for col in base_features}
         data["TransactionID"] = [3000001]
         data["TransactionDT"] = [86400]
         data["TransactionAmt"] = [100.0]
@@ -187,7 +197,7 @@ class TestBehaviouralCausalityAndColdStarts(unittest.TestCase):
 
         # Card A - Tx 2
         self.assertEqual(df.loc[1, "prior_card_count"], 1)
-        self.assertAlmostEqual(df.loc[1, "prior_amount_mean"], 100.0, places=4)
+        self.assertAlmostEqual(float(df.loc[1, "prior_amount_mean"]), 100.0, places=4)
 
         # Card B - Tx 3 (Independent Cold Start)
         self.assertEqual(df.loc[2, "prior_card_count"], 0)
@@ -196,7 +206,7 @@ class TestBehaviouralCausalityAndColdStarts(unittest.TestCase):
         # Card A - Tx 4
         self.assertEqual(df.loc[3, "prior_card_count"], 2)
         expected_mean = (100.0 + 150.0) / 2.0  # 125.0
-        self.assertAlmostEqual(df.loc[3, "prior_amount_mean"], expected_mean, places=4)
+        self.assertAlmostEqual(float(df.loc[3, "prior_amount_mean"]), expected_mean, places=4)
 
 
 class TestAmountDeviationFormula(unittest.TestCase):

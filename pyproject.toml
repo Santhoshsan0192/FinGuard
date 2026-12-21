@@ -1,0 +1,6 @@
+[tool.pyright]
+extraPaths = [
+    "ml",
+    "ml/kaggle_prototype",
+    "ml/.venv/Lib/site-packages"
+]

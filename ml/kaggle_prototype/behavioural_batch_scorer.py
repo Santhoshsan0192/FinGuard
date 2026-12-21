@@ -47,6 +47,52 @@ class CalibratorIncompatibilityError(TypeError):
     pass
 
 
+def validate_shadow_target(shadow_uri: str, target_db_name: str) -> tuple:
+    """
+    Strict fail-closed validator for the shadow MongoDB write target.
+    Prevents any connection or write targeting the production 'finguard' database.
+    """
+    if not target_db_name or not str(target_db_name).strip():
+        raise PermissionError("SAFETY RESTRICTION: Shadow target database name cannot be empty or None.")
+
+    norm_db = str(target_db_name).strip().lower()
+    if norm_db == "finguard":
+        raise PermissionError(
+            f"SAFETY RESTRICTION: Writes to production MongoDB database '{target_db_name}' are prohibited. "
+            "Use an isolated shadow database (e.g. 'finguard_shadow') or in-memory evaluation."
+        )
+    if norm_db != "finguard_shadow":
+        raise PermissionError(
+            f"SAFETY RESTRICTION: Shadow target database must be explicitly 'finguard_shadow'. Got: '{target_db_name}'."
+        )
+
+    if not shadow_uri or not str(shadow_uri).strip():
+        raise PermissionError("SAFETY RESTRICTION: Shadow MongoDB URI cannot be empty.")
+
+    # Independent validation of the URI's database component
+    try:
+        from pymongo.uri_parser import parse_uri
+        uri_info = parse_uri(shadow_uri)
+        uri_db = uri_info.get("database")
+        if uri_db:
+            norm_uri_db = str(uri_db).strip().lower()
+            if norm_uri_db == "finguard":
+                raise PermissionError(
+                    "SAFETY RESTRICTION: Shadow MongoDB URI specifies production database 'finguard'. "
+                    "Connection is prohibited."
+                )
+            if norm_uri_db != norm_db:
+                raise PermissionError(
+                    f"SAFETY RESTRICTION: Shadow URI database component '{uri_db}' does not match target database '{target_db_name}'."
+                )
+    except Exception as e:
+        if isinstance(e, PermissionError):
+            raise
+        # PyMongo will catch syntax issues on connect
+
+    return shadow_uri, "finguard_shadow"
+
+
 @dataclass
 class BatchExecutionResult:
     """Holds the complete in-memory output of an isolated batch scoring run."""
@@ -268,12 +314,8 @@ class BehaviouralBatchScorer:
             BatchExecutionResult: In-memory container with all formatted documents.
         """
         if save_to_db:
-            normalized_db = str(target_db_name).strip().lower() if target_db_name else ""
-            if normalized_db == "finguard":
-                raise PermissionError(
-                    f"SAFETY RESTRICTION: Writes to production MongoDB database '{target_db_name}' are prohibited. "
-                    "Use an isolated shadow database (e.g. 'finguard_shadow') or in-memory evaluation."
-                )
+            shadow_uri = os.getenv("SHADOW_MONGO_URI", os.getenv("MONGO_URI", "mongodb://localhost:27017/finguard_shadow"))
+            effective_uri, effective_db = validate_shadow_target(shadow_uri, target_db_name)
 
         start_time = time.time()
         started_at = datetime.now(timezone.utc).isoformat()
@@ -465,24 +507,31 @@ class BehaviouralBatchScorer:
 
         # Optional non-production database write
         if save_to_db:
-            normalized_db = str(target_db_name).strip().lower() if target_db_name else ""
-            if normalized_db == "finguard":
-                raise PermissionError(
-                    f"SAFETY RESTRICTION: Writes to production MongoDB database '{target_db_name}' are prohibited. "
-                    "Use an isolated shadow database (e.g. 'finguard_shadow') or in-memory evaluation."
-                )
+            shadow_uri = os.getenv("SHADOW_MONGO_URI", os.getenv("MONGO_URI", "mongodb://localhost:27017/finguard_shadow"))
+            effective_uri, effective_db = validate_shadow_target(shadow_uri, target_db_name)
             import pymongo
-            client = pymongo.MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017/"))
-            db = client[target_db_name]
+            client = pymongo.MongoClient(effective_uri)
+            db = client[effective_db]
+            if db.name != "finguard_shadow":
+                client.close()
+                raise PermissionError(f"CRITICAL SAFETY GUARD: Expected 'finguard_shadow', connected to '{db.name}'. Aborting.")
+
+            # Idempotent retry: replace batch doc and cleanly replace records for this specific batch
+            db["batches"].replace_one({"batch_id": batch_id}, batch_doc, upsert=True)
+            db["transactions"].delete_many({"batch_id": batch_id})
             if tx_records:
                 db["transactions"].insert_many(tx_records)
+            db["risk_scores"].delete_many({"batch_id": batch_id})
             if score_records:
                 db["risk_scores"].insert_many(score_records)
+            db["alerts"].delete_many({"batch_id": batch_id})
             if alert_records:
                 db["alerts"].insert_many(alert_records)
+            db["explanations"].delete_many({"batch_id": batch_id})
             if expl_records:
                 db["explanations"].insert_many(expl_records)
-            db["batches"].insert_one(batch_doc)
+
+            client.close()
 
         return BatchExecutionResult(
             batch_id=batch_id,

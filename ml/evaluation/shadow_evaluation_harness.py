@@ -37,11 +37,18 @@ sys.path.insert(0, ML_DIR)
 sys.path.insert(0, os.path.join(ML_DIR, "kaggle_prototype"))
 
 from features import engineer_features_leakage_safe, CORE_23_FEATURES
-from kaggle_feature_pipeline import (
-    extract_kaggle_behavioural_features,
-    load_feature_columns
-)
-from prototype_scorer import KaggleBehaviouralScorer
+try:
+    from kaggle_prototype.kaggle_feature_pipeline import (
+        extract_kaggle_behavioural_features,
+        load_feature_columns
+    )
+    from kaggle_prototype.prototype_scorer import KaggleBehaviouralScorer
+except ImportError:
+    from kaggle_feature_pipeline import (
+        extract_kaggle_behavioural_features,
+        load_feature_columns
+    )
+    from prototype_scorer import KaggleBehaviouralScorer
 
 DATA_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "ieee-fraud-detection")
 TRANSACTION_CSV = os.path.join(DATA_DIR, "train_transaction.csv")
