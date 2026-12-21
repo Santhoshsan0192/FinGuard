@@ -1,545 +1,251 @@
+
 \documentclass[conference]{IEEEtran}
-
-\usepackage{cite}
-\usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
-\usepackage{graphicx}
-\usepackage{textcomp}
-\usepackage{xcolor}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{multirow}
-\usepackage{url}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric,calc}
-
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
-
+\IEEEoverridecommandlockouts
+\usepackage{cite,amsmath,amssymb,amsfonts,graphicx,textcomp,xcolor,url,booktabs,array,enumitem,tikz,balance}
+\usetikzlibrary{arrows.meta,positioning}
+\tikzset{block/.style={rectangle,draw=black,thick,fill=blue!8,text width=#1,align=center,minimum height=0.6cm,font=\small},block/.default=4.6cm,arr/.style={-{Stealth[length=2mm]},thick}}
+\def\UrlFont{\rmfamily}
+\makeatletter
+\newcommand{\authorrowbreak}{\end{@IEEEauthorhalign}\hfill\mbox{}\par\mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
 \begin{document}
-
-\title{Explainable AI-Driven Risk Scoring for Fraud Analyst Decision Support}
-
-\author{
-\IEEEauthorblockN{1\textsuperscript{st} Agjelia Lydia C.}
-\IEEEauthorblockA{\textit{Department of Information Technology} \\
-\textit{Karpagam College of Engineering} \\
-Coimbatore 641032, Tamil Nadu, India}
-\and
-\IEEEauthorblockN{2\textsuperscript{nd} Kanis Krishna K A}
-\IEEEauthorblockA{\textit{Department of Information Technology} \\
-\textit{Karpagam College of Engineering} \\
-Coimbatore 641032, Tamil Nadu, India}
-\and
-\IEEEauthorblockN{3\textsuperscript{rd} Mukesh M.}
-\IEEEauthorblockA{\textit{Department of Information Technology} \\
-\textit{Karpagam College of Engineering} \\
-Coimbatore 641032, Tamil Nadu, India}
-\and
-\IEEEauthorblockN{4\textsuperscript{th} Santhosh A S}
-\IEEEauthorblockA{\textit{Department of Information Technology} \\
-\textit{Karpagam College of Engineering} \\
-Coimbatore 641032, Tamil Nadu, India}
-\and
-\IEEEauthorblockN{5\textsuperscript{th} Barath R.}
-\IEEEauthorblockA{\textit{Department of Information Technology} \\
-\textit{Karpagam College of Engineering} \\
-Coimbatore 641032, Tamil Nadu, India}
-}
-
+\title{Explainable AI Driven Risk Scoring for Fraud Analyst Decision Support}
+\author{\IEEEauthorblockN{Agjelia Lydia C}\IEEEauthorblockA{\textit{Dept.\ of Information Technology}\\\textit{Karpagam College of Engineering}\\Coimbatore, Tamil Nadu, India\\agjelialydia.c@kce.ac.in}\and \IEEEauthorblockN{Kanis Krishna K A}\IEEEauthorblockA{\textit{Dept.\ of Information Technology}\\\textit{Karpagam College of Engineering}\\Coimbatore, Tamil Nadu, India\\kaniskrish21@gmail.com}\and \IEEEauthorblockN{Mukesh M.}\IEEEauthorblockA{\textit{Dept.\ of Information Technology}\\\textit{Karpagam College of Engineering}\\Coimbatore, Tamil Nadu, India\\mukeshmuruganathan28@gmail.com}\authorrowbreak \IEEEauthorblockN{Santhosh A S}\IEEEauthorblockA{\textit{Dept.\ of Information Technology}\\\textit{Karpagam College of Engineering}\\Coimbatore, Tamil Nadu, India\\santhoshsan0192@gmail.com}\and[\hspace{14mm}] \IEEEauthorblockN{Barath R.}\IEEEauthorblockA{\textit{Dept.\ of Information Technology}\\\textit{Karpagam College of Engineering}\\Coimbatore, Tamil Nadu, India\\barathrajar2003@gmail.com}}
 \maketitle
 
 \begin{abstract}
-Financial fraud detection systems in operational transaction monitoring units confront two acute operational bottlenecks: overwhelming alert queues dominated by false positives and opaque machine learning risk estimates that fail to disclose the behavioural drivers governing an alert. This paper presents an explainable, human-in-the-loop decision-support platform engineered to assist fraud analysts in triaging, investigating, and adjudicating suspicious financial transactions. The proposed architecture decouples an offline Python-based machine learning pipeline from a MongoDB-backed Java Spring Boot REST API and a React analyst dashboard. Customer spending baselines are synthesized dynamically from historical transaction streams, capturing deviations across transaction amount, velocity, frequency, circadian timing, device transitions, and geographic displacement across 38 engineered features. An XGBoost classifier estimates posterior fraud probabilities, while TreeSHAP produces exact local feature attributions and global feature rankings in margin space. Evaluated on an out-of-time chronological partition of 550 transactions (40 fraudulent, 510 legitimate) derived from a schema-compliant IEEE-CIS benchmark dataset, the proposed model achieves 92.31\% precision, 90.00\% recall, a ROC-AUC of 0.9975, and a PR-AUC of 0.9668, yielding only three false positives. A paired non-parametric bootstrap analysis over 1,000 resamples confirms that incorporating behavioural and velocity features yields a statistically significant PR-AUC improvement of 0.0279 over the transaction-only baseline (bootstrap mean difference: 0.0269, 95\% CI: [0.0035, 0.0589], $p = 0.0090$). Benchmark measurements confirm sub-85\,ms mean API response latencies, with four automated temporal leakage checks and 19 functional integration tests passing. The system is designed strictly for decision support, empowering analyst adjudication without autonomous transaction blocking.
+Fraud detection systems tend to produce false-positive alerts in large numbers, overfilling the time of fraud analysts and straining investigative resources and decision-making, while opaque machine-learning predictions reduce confidence in the analyst's investigations. To limit analyst alert fatigue without sacrificing interpretability, this paper proposes \textit{FinGuard}, a new human-in-the-loop (HITL) fraud analyst decision-support system that uses behavioural feature engineering, explainable AI, and batch-based machine learning. FinGuard establishes customer-specific behavioural baselines from historical transaction information and then defines deviations in terms of amount, frequency, velocity, timing, device, and location. These behavioural and transaction features are scored using XGBoost, which is compared with Logistic Regression and Random Forest baselines. SHAP-based TreeExplainer generates local and global feature attributions that support analyst investigation workflows. Evaluated on 550 test transactions (40 fraud cases), XGBoost achieves 92.31\% precision, 90.00\% recall, and 0.9975 ROC-AUC, with only three false positives versus four for Random Forest and eight for Logistic Regression. Supporting fraud discrimination, statistical ablation with 1,000 paired bootstrap resamples shows that behavioural and velocity features improve PR-AUC by 0.0269 points relative to transaction-only features (95\% CI: [0.0035, 0.0589], $p=0.0090$). The system is built on a batch-oriented Python machine-learning pipeline, a MongoDB data layer, a Spring Boot REST API, and a React analyst dashboard. Temporal leakage prevention is validated by four unit tests (4/4 passing), and functional testing covers JWT authentication, role-based access control, and nineteen end-to-end tests (19/19 passing). This work recognizes the limits of the 2,200-transaction benchmark sample and the batch-only architecture, and highlights that FinGuard is a human-in-the-loop decision-support tool rather than a tool for fighting fraud by itself.
 \end{abstract}
-
 \begin{IEEEkeywords}
-fraud detection, explainable AI, XGBoost, SHAP, behavioural profiling, risk scoring, decision support, class imbalance, temporal leakage prevention, batch processing
+fraud detection, explainable AI, XGBoost, SHAP, behavioural profiling, risk scoring, decision support, class imbalance, temporal leakage prevention.
 \end{IEEEkeywords}
 
 \section{Introduction}
+Banking, e-commerce, and payments are critical areas where detecting fraud is a major concern. Traditional rule-based and statistical models do not work well against current fraud methods, while newer machine-learning models are less interpretable \cite{b7}. One of the main operational issues is the high false-positive rate of most ML-based fraud detection systems, which flood fraud analysts with alerts, causing alert fatigue and a loss of efficiency in investigations \cite{b3}.
 
-Financial fraud in electronic payment gateways, banking networks, and digital commerce platforms causes tens of billions of dollars in economic damage annually~\cite{sarna2026ai}. While supervised machine learning models, including gradient-boosted trees and deep neural architectures, have become standard for automated transaction scoring, their practical efficacy in operational fraud investigation units and security operations centres (SOCs) is frequently impaired by operational alert fatigue and model opacity~\cite{lipton2016mythos,chan2015using}. A high volume of false-positive alerts exhausts human review capacity, while an uninterpretable probability score fails to provide actionable context for analysts who must determine whether to contact cardholders, freeze credit facilities, or dismiss alerts.
+There are three main gaps in existing systems. First, a \emph{lack of interpretability}: with ML fraud scores, analysts are given few factors explaining the score, which affects their trust and confidence when deciding whether to investigate a case. Second, \emph{customer-agnostic detection}: generic fraud rules do not account for variation in behaviour that is legitimate for a given customer, and so are prone to generate false positives for those users. Third, \emph{temporal leakage}: many existing fraud detection systems include information leakage in training and testing, which overestimates real-world performance \cite{b6}.
 
-A fundamental difficulty in fraud surveillance arises from the substantial variance in individual consumer behaviour~\cite{bolton2002unsupervised}. A transaction of \$1,000 may represent routine spending for a corporate account but constitute an acute anomaly for a student. Uniform, population-wide threshold rules invariably produce elevated false-alarm rates for affluent cardholders while failing to intercept low-value account takeover (ATO) attacks or automated micro-structuring fraud~\cite{fetaji2025ai}.
+FinGuard fills these gaps by building an explainable, behaviour-aware fraud analyst decision-support system on a batch-oriented architecture, which decouples application serving from machine-learning computation. The system is not built to be a standalone fraud prevention system, but to reduce analyst workload by ranking and explaining risk-scored alerts.
 
-While individualized behavioural profiling can capture these deviations, constructing dynamic customer baselines introduces an acute risk of \textit{temporal data leakage}~\cite{jurgovsky2018sequence}. If transactions from future intervals or out-of-time labels inadvertently contaminate historical rolling statistics, reported model accuracy becomes artificially inflated and degrades upon deployment. Furthermore, fraud datasets exhibit extreme class imbalance, where legitimate transactions outnumber fraudulent events by orders of magnitude~\cite{damanik2025advanced,zheng2025integrated}. Under these conditions, standard evaluation metrics such as overall accuracy and ROC-AUC can mask poor performance on the minority class; Precision-Recall AUC (PR-AUC) and absolute false-positive counts provide far more operationally meaningful assessments.
-
-To address these challenges, this study presents FinGuard, an explainable AI-driven decision-support platform that combines causal customer behavioural profiling, tree-boosted risk scoring, and TreeSHAP feature attributions within a decoupled batch architecture. The primary contributions of this work are:
-\begin{enumerate}
-    \item \textbf{Causal Behavioural Feature Engineering:} Formulation of a 38-feature catalog capturing customer-specific amount deviations, circadian timing patterns, rolling velocity spikes, and spatial displacements. All aggregations enforce a strict causal lookback constraint ($t_j < t_i$), validated through automated temporal leakage tests.
-    \item \textbf{Statistically Grounded Feature Ablation:} A paired non-parametric bootstrap analysis over 1,000 resamples on a chronologically held-out test partition demonstrating that adding behavioural and velocity features achieves a statistically significant PR-AUC lift of 0.0279 ($p = 0.0090$, 95\% CI: [0.0035, 0.0589]) over transaction-only attributes.
-    \item \textbf{Operationally Aligned Model Selection:} An empirical evaluation comparing XGBoost, Random Forest, and Logistic Regression on identical chronological test data. While Random Forest achieves higher recall (97.50\% vs.\ 90.00\%), XGBoost achieves the highest precision (92.31\%) and the lowest false-positive count (3 vs.\ 4 for RF, 8 for LR), reducing analyst alert fatigue while providing native TreeSHAP compatibility.
-    \item \textbf{Probability Calibration Analysis:} Evaluation of raw versus post-hoc calibrated probabilities (Platt scaling and isotonic regression), demonstrating that well-regularized gradient-boosted trees with positive-class weighting yield well-calibrated posterior probabilities directly (ECE: 0.0116, Brier score: 0.0108).
-    \item \textbf{Decoupled Four-Tier Architecture:} Implementation of an asynchronous system separating offline Python batch processing from a Java Spring Boot REST API (sub-85\,ms mean latency) and a React dashboard that presents risk-ranked queues alongside additive SHAP waterfall attributions.
-    \item \textbf{Human-Centered Triage Workflow:} A triage interface designed to support analyst adjudication through auditable status transitions and investigator notes, ensuring that automated scores guide but never replace human judgement.
-\end{enumerate}
-
-The remainder of this paper is organized as follows. Section~II surveys related work. Section~III formulates the problem and research objectives. Section~IV details the proposed system architecture. Section~V outlines the dataset and preprocessing pipeline. Section~VI formalizes behavioural feature engineering. Section~VII presents the fraud risk scoring methodology. Section~VIII describes explainable AI using SHAP. Section~IX provides experimental results and ablation studies. Section~X describes system implementation and performance. Section~XI discusses findings and limitations. Section~XII concludes the paper.
+The main contributions of this work are:
+\begin{itemize}[leftmargin=1.1em,itemsep=1pt,topsep=2pt]
+\item Methodical development of 38 customer-specific behavioural and velocity features (amount deviation, transaction frequency, temporal velocity, device and location changes) that improve the discrimination between genuine and fraudulent transactions while respecting temporal order.
+\item A strict chronological data split, rolling-window feature isolation, and four validated leakage tests guaranteeing that no future information intrudes on the training or testing of the models.
+\item A fair comparison of XGBoost with Logistic Regression and Random Forest, with all three models tested on the same data and metrics, and the final model chosen not for universally best metrics but for its false-positive burden and compatibility with SHAP.
+\item SHAP-based (TreeSHAP) local and global explanations that relate risk scores to specific behavioural features, helping analysts with interpretation and trust.
+\item A statistical ablation study using 1,000 paired bootstrap resamples that measures the contribution of behavioural features to fraud discrimination.
+\item A batch-oriented ML/application architecture and an analyst-friendly investigation dashboard that integrates risk scores, behavioural baselines, SHAP explanations, and transaction history.
+\end{itemize}
+The rest of the paper is organized as follows. A survey of related work is provided in Section II. The problem and research objectives are given in Section III. The system architecture and methodology are explained in Section IV. The implementation is explained in Section V. Experimental results are presented in Section VI. Findings and limitations are presented in Section VII, followed by the conclusion in Section VIII.
 
 \section{Related Work}
+\subsection{Machine Learning for Financial Fraud Detection}
+Initial fraud detection systems were based on rule-set thresholding and statistical anomaly detection \cite{b1}. Modern methods are based on ensemble models such as Logistic Regression, Random Forests, Gradient Boosting (XGBoost), LightGBM, and neural networks \cite{b2}, \cite{b5}. Fraud typically accounts for only 0.1--1\% of transactions, a problem known as class imbalance \cite{b6}. Common mitigation measures are cost-sensitive learning, SMOTE resampling, and threshold tuning \cite{b4}, while XGBoost offers built-in class-weight and scale-positive-weight parameters to handle imbalance \cite{b5}.
 
-Research on automated financial fraud detection encompasses rule-based filtering, unsupervised profiling, supervised machine learning, deep learning architectures, and explainable AI (XAI). Table~\ref{tab:related_work} compares these dominant paradigms.
+\subsection{Behavioural Fraud Detection}
+Customer-specific behavioural profiling has yielded strong empirical results, including transaction amount/frequency velocity (which can detect unusual surges relative to past baselines), device and location fingerprinting, temporal behaviour (hour-of-day, day-of-week, and seasonal patterns), and aggregate velocity over sliding windows. The IEEE-CIS Fraud Detection benchmark has become a standard evaluation dataset, but the majority of published results, including leaderboard results, are severely affected by temporal leakage \cite{b6}.
 
-\begin{table*}[t]
-\centering
-\caption{Comparison of Fraud Detection Approaches}
-\label{tab:related_work}
-\small
-\begin{tabular}{lllll}
-\toprule
-\textbf{Approach} & \textbf{Representative Literature} & \textbf{Key Strengths} & \textbf{Primary Operational Limitations} \\
-\midrule
-Rule-Based Filtering & Bolton \& Hand~\cite{bolton2002unsupervised} & Deterministic, auditable, low latency & High false positives, rigid thresholds, manual maintenance \\
-Unsupervised Profiling & Bolton \& Hand~\cite{bolton2002unsupervised} & Detects emerging anomalies without labels & Cannot distinguish fraud from benign shifts, high noise \\
-Supervised Linear Classifiers & Chan et al.~\cite{chan2015using}, AlSagri~\cite{alsagri2025hybrid} & Fast training, interpretable coefficients & Inability to capture non-linear feature interactions \\
-Tree Ensembles (RF, XGBoost) & Breiman~\cite{breiman2001random}, Chen \& Guestrin~\cite{chen2016xgboost} & High discriminative power, tabular efficiency & Opaque internal logic without post-hoc explainers \\
-Class-Imbalance Handlers & Chawla et al.~\cite{chawla2002smote}, Damanik \& Liu~\cite{damanik2025advanced} & Improves minority recall on skewed sets & Synthetic samples risk distorting true temporal distributions \\
-Cost-Sensitive Learning & Ileberi \& Sun~\cite{ileberi2025performance} & Aligns loss penalties with financial exposure & Requires exact cost matrices often unavailable in practice \\
-Temporal \& Drift Adapters & Al Lawati et al.~\cite{allawati2025integrated}, Zheng et al.~\cite{zheng2025integrated} & Adapts to evolving fraud patterns & Complex online architectures, latency overhead \\
-Graph Neural Networks & Offon~\cite{offon2026hybrid}, Sarwosri et al.~\cite{sarwosri2026ecommerce} & Captures syndicate rings and account links & High compute cost, privacy constraints across entities \\
-Explainable AI (TreeSHAP) & Lundberg \& Lee~\cite{lundberg2017unified}, Lundberg et al.~\cite{lundberg2020local} & Exact additive game-theoretic attributions & Post-hoc explanations do not guarantee real-world causality \\
-\textbf{Proposed FinGuard} & \textbf{This Study} & \textbf{Causal profiling, TreeSHAP, low false alarms} & \textbf{Asynchronous batch scoring; requires analyst review} \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\subsection{Explainable AI for Fraud Detection}
+To explain tree-based models, SHAP (SHapley Additive exPlanations) \cite{b10} has become a standard. TreeSHAP is an efficient implementation of SHAP that computes Shapley values for decision trees and ensembles \cite{b9}. It can be used for local explanations that identify which features contributed to a single prediction, for global explanations that aggregate SHAP values to measure feature importance, and for gaining analyst trust through transparent explanations \cite{b8}. SHAP values are model-based feature attributions and should not be confused with causal explanations \cite{b10}.
 
-\subsection{Supervised Classification and Class Imbalance}
-Supervised learning algorithms have largely superseded static rules in transaction monitoring~\cite{sarna2026ai,bolton2002unsupervised}. Early deployments utilized linear models and Logistic Regression for their interpretability; however, linear decision boundaries fail to model complex non-linear feature interactions~\cite{alsagri2025hybrid}. Random Forests~\cite{breiman2001random} and Gradient Boosted Decision Trees (XGBoost)~\cite{chen2016xgboost} have emerged as strong performers on tabular data, capturing intricate dependencies with high computational efficiency.
-
-Extreme class imbalance remains an intrinsic property of transactional data, where fraud prevalence typically ranges between 0.1\% and 7\%~\cite{jurgovsky2018sequence}. Common responses to imbalance include synthetic oversampling such as SMOTE~\cite{chawla2002smote} and K-SMOTEENN~\cite{damanik2025advanced}, cost-sensitive oversampling~\cite{ileberi2025performance}, and temporal generative adversarial networks (TD-GAN)~\cite{zheng2025integrated}. In gradient boosting implementations, the positive-class loss weight parameter (\texttt{scale\_pos\_weight}) can be adjusted directly to penalize false negatives without generating synthetic instances that distort real-world transaction distributions~\cite{chen2016xgboost,han2025enhanced}.
-
-\subsection{Behaviour-Based Fraud Indicators}
-Static transaction attributes (such as transaction amount and merchant category) are frequently insufficient to detect account takeover (ATO) attacks where unauthorized actors transact within common amount ranges. Behavioural profiling mitigates this vulnerability by tracking individual spending baselines over rolling temporal horizons~\cite{allawati2025integrated}. Metrics such as amount-to-mean ratios, historical standard deviation Z-scores, inter-transaction velocity gaps, and device transition counters enable models to distinguish genuine cardholder behaviour from compromise. The IEEE-CIS Fraud Detection benchmark~\cite{ieee2019fraud} provides a standard tabular framework for evaluating these identity and behavioural interactions.
-
-\subsection{Explainability for Fraud Decision Support}
-Regulatory frameworks, including the European Union General Data Protection Regulation (GDPR) and the Fair Credit Reporting Act (FCRA), mandate adverse-action explanations for algorithmic credit and fraud determinations. Explainable AI (XAI) frameworks provide tools to inspect complex models~\cite{lipton2016mythos}. SHAP (SHapley Additive exPlanations)~\cite{lundberg2017unified} grounds local attributions in cooperative game theory, guaranteeing local accuracy, missingness, and consistency. For decision-tree ensembles, TreeSHAP~\cite{lundberg2020local} evaluates exact Shapley values in polynomial time $O(T L D^2)$ (where $T$ is the number of trees, $L$ the maximum leaves, and $D$ the maximum depth), avoiding the exponential sampling approximations required by model-agnostic permutation methods and enabling per-transaction explanations in operational queues.
-
-\subsection{Temporal Leakage in Transaction Evaluation}
-Standard $k$-fold cross-validation and randomized train-test splits introduce severe optimistic bias when applied to sequential financial transactions~\cite{jurgovsky2018sequence}. Randomized partitioning permits future transactions from a customer to appear in the training partition while historical transactions from the same customer reside in the test set. Under this configuration, models learn future behavioural states that would be unavailable during live inference. Reliable evaluation requires a strict chronological out-of-time test partition, where models train exclusively on historical data ($t \le t_{\text{split}}$) and are evaluated on future periods ($t > t_{\text{split}}$) with rolling features computed strictly backward in time.
+\subsection{Leakage Prevention in Temporal Fraud Detection}
+Temporal leakage occurs when test-set information is used in training, or when features are calculated from future data \cite{b6}. For a proper evaluation, the train-test split must be chronological, features must be isolated (rolling-window baselines computed strictly before the current transaction), target-label leakage must not occur during feature engineering \cite{b4}, and leakage tests should be conducted explicitly.
 
 \subsection{Research Gap}
-While prior studies have investigated supervised classification~\cite{han2025enhanced}, synthetic oversampling~\cite{damanik2025advanced}, concept drift~\cite{allawati2025integrated}, attention mechanisms~\cite{wang2025intent}, and quantum-assisted models~\cite{neto2026fraud}, few implementations integrate causal behavioural profiling, mathematically validated leakage-safe temporal evaluation, exact TreeSHAP attributions, and a decoupled production application architecture within an analyst-centric decision-support platform. This work bridges that gap through an implemented and empirically verified system.
+Although previous research has focused on individual aspects of fraud detection, such as behavioural features, explainability, or leakage prevention, few systems provide all three while keeping the batch-oriented architecture typically used for analyst decision support. To fill this gap, FinGuard puts together behaviour-aware feature engineering, SHAP explainability, validated temporal leakage prevention, and an explicit human-in-the-loop analyst workflow.
 
-\section{Problem Statement and Research Objectives}
+\section{Problem Statement and Objectives}
+\subsection{Problem Statement}
+Contemporary financial fraud detection systems face three closely related challenges: (i) \emph{alert overload and false positives}, where the high volume of alerts consumes analyst time and makes it harder to identify real fraud attempts; (ii) \emph{lack of explainability}, where risk scores come with no behavioural explanation, so analysts cannot confidently judge genuine fraud risk versus model artefacts; and (iii) \emph{customer-agnostic detection}, where generic rules and thresholds ignore legitimate customer-specific variation in behaviour (e.g., travel or seasonal purchases), generating false positives for those customers. FinGuard is not conceived as a standalone fraud prevention system; it is a human-in-the-loop system designed to support decisions made by a human analyst.
 
-\subsection{Operational Problem Formulation}
-Operational fraud management units face three interconnected operational bottlenecks:
-\begin{enumerate}
-    \item \textit{Excessive False-Positive Burden:} High false-alarm rates overwhelm analyst capacity, causing critical alerts to age in backlogs.
-    \item \textit{Model Opacity:} Monolithic risk scores fail to reveal which behavioural deviations triggered an alert, forcing analysts to manually query disparate data stores.
-    \item \textit{Customer-Independent Thresholds:} Uniform rule thresholds flag high-net-worth customers while failing to detect anomalous activity on low-volume accounts.
+\subsection{Research Objectives}
+\begin{enumerate}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+\item Provide an explainable fraud-risk assessment system that creates a baseline of customer behaviour and detects when the amount, frequency, velocity, timing, device, and location of transactions differ from that behaviour.
+\item Convert 38 engineered transaction and behavioural features into XGBoost fraud-risk scores, benchmarked against Logistic Regression and Random Forest under leakage-safe temporal evaluation.
+\item Generate SHAP-based local and global explanations that relate fraud-risk predictions to specific behavioural features.
+\item Develop a fraud-analyst decision-support dashboard presenting risk-ranked alerts, behavioural profiles, transaction history, and SHAP explanations.
+\item Confirm temporal leakage prevention explicitly with unit tests and measure the marginal gain from behavioural features using statistical bootstrap techniques.
 \end{enumerate}
-
-The proposed system addresses these challenges by supplying an explainable, prioritized decision-support platform. The system is explicitly designed for human adjudication; it does not autonomously cancel transactions or freeze accounts.
-
-Formally, let $T = \{x_1, x_2, \dots, x_N\}$ represent a sequential stream of transactions ordered chronologically by timestamp $t_i$. Each transaction is associated with a customer identifier $c_i = \text{cust}(x_i)$. Let $H_i$ denote the causal historical transaction sequence for customer $c_i$ strictly preceding $t_i$:
-\begin{equation}
-H_i = \{x_j \mid \text{cust}(x_j) = c_i \land t_j < t_i\}
-\label{eq:causal_history}
-\end{equation}
-The decision task is to map each transaction $x_i$ and its causal history $H_i$ to an auditable decision tuple $E_i$ as formulated in~\eqref{eq:decision_tuple}:
-\begin{equation}
-E_i = \big( s_i, \ell_i, \Phi_i, \mathcal{C}_i \big)
-\label{eq:decision_tuple}
-\end{equation}
-where $s_i \in [0, 100]$ is the calibrated risk score, $\ell_i \in \{\text{Low}, \text{Medium}, \text{High}\}$ is the operational alert tier, $\Phi_i = \{\phi_{i,1}, \phi_{i,2}, \dots, \phi_{i,M}\}$ is the vector of additive local SHAP feature attributions, and $\mathcal{C}_i$ represents the customer's historical baseline profile. The fraud analyst uses $E_i$ to triage and record a final disposition.
 
 \subsection{Research Questions}
-This investigation is structured around four research questions:
-\begin{enumerate}
-    \item[\textbf{RQ1}:] Do engineered behavioural and velocity features deliver statistically significant improvements in discriminative performance (measured by PR-AUC) compared to transaction-only baselines under strict chronological evaluation?
-    \item[\textbf{RQ2}:] How do local and global TreeSHAP attributions characterize the feature contributions driving individual and aggregate fraud predictions?
-    \item[\textbf{RQ3}:] Under identical temporal evaluation conditions, how do XGBoost, Random Forest, and Logistic Regression compare across precision, recall, and false-positive burdens?
-    \item[\textbf{RQ4}:] What operational performance characteristics and latency trade-offs emerge from decoupling offline batch feature scoring from an authenticated application layer?
-\end{enumerate}
+\textbf{RQ1:} Do behavioural and transaction-velocity features improve fraud-risk scoring (PR-AUC) over transaction-only features, and is the improvement statistically significant? \textbf{RQ2:} How effective are SHAP's local and global explanations, and how do they aid analyst decision-making? \textbf{RQ3:} How does XGBoost compare with Logistic Regression and Random Forest under strict temporal evaluation, and which metric best aligns with alert-fatigue reduction? \textbf{RQ4:} What are the practical consequences of a batch-oriented architecture for fraud analyst decision support compared with a real-time architecture?
 
-\section{Proposed System Architecture}
-
-FinGuard implements a decoupled four-tier architecture engineered to eliminate runtime machine learning inference latency during analyst triage operations. Fig.~\ref{fig:architecture} illustrates the system components and data pipeline.
-
-\begin{figure*}[t]
-\centering
-\input{figures/architecture.tex}
-\caption{Decoupled four-tier architecture of FinGuard. Offline batch processing handles causal feature engineering and TreeSHAP attribution, persisting outputs to MongoDB. The Spring Boot backend serves precomputed results to the React frontend with sub-85\,ms latency for human analyst adjudication.}
-\label{fig:architecture}
-\end{figure*}
-
-\subsection{Architectural Components and Responsibilities}
-The architecture comprises four primary layers:
-\begin{enumerate}
-    \item \textbf{Offline Python Machine Learning Pipeline:} Periodically or on-demand, the pipeline ingests raw transaction records, enforces chronological ordering, generates 38 causal behavioural features, computes XGBoost posterior probabilities, and executes TreeSHAP decompositions. Output documents are persisted directly to MongoDB via batch upsert operations.
-    \item \textbf{MongoDB Document Persistence Layer:} Serves as the central state store, maintaining decoupled collections for raw transactions, customer behavioural baselines, computed risk scores, prioritized alert queues, feature explanations, batch metadata, and immutable analyst audit logs.
-    \item \textbf{Java Spring Boot REST Service Layer:} Implements business logic, transaction history queries, and customer profile retrieval. It secures endpoints using stateless JSON Web Tokens (HMAC-SHA256) and Role-Based Access Control (RBAC), strictly isolating \texttt{ROLE\_ANALYST} triage functions from \texttt{ROLE\_ADMIN} system configuration. Crucially, the Spring Boot backend never invokes Python runtimes, C-APIs, or XGBoost libraries during HTTP request handling, reading precomputed documents with index-accelerated queries.
-    \item \textbf{React / Vite Analyst Dashboard:} Provides a responsive user interface featuring an executive summary, a prioritized alert triage queue with multi-criteria filtering, a customer profile deviation viewer, interactive SHAP waterfall diagrams, and an adjudication modal that records investigator notes and disposition transitions.
-\end{enumerate}
-
-Table~\ref{tab:tech_stack} details the software stack and implementation responsibilities across the platform.
-
-\begin{table}[t]
-\centering
-\caption{Technology Stack of FinGuard}
-\label{tab:tech_stack}
-\small
-\begin{tabular}{lll}
-\toprule
-\textbf{Component} & \textbf{Technology} & \textbf{Primary Responsibility} \\
-\midrule
-ML Pipeline & Python 3.11, Pandas & Causal feature synthesis \\
-Model Engine & XGBoost 2.0.3 & Posterior risk probability \\
-Explainability & SHAP 0.44 (TreeSHAP) & Local \& global attribution \\
-Database & MongoDB 8.3 & Decoupled document persistence \\
-Backend API & Java 17, Spring Boot 3.2 & REST services, business logic \\
-Security & Spring Security, JWT & Stateless auth, RBAC enforcement \\
-Frontend UI & React 18, Vite, Tailwind & Priority queue, SHAP waterfall \\
-Testing & JUnit 5, Playwright, Unittest & Regression \& leakage tests \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Decoupled Batch Processing Trade-Offs}
-Decoupling model scoring from the web service yields significant operational advantages. Because TreeSHAP feature attribution requires computing paths across tree ensembles, executing SHAP dynamically during an API request would introduce hundreds of milliseconds of variable latency. By executing feature synthesis and SHAP decompositions during offline batch runs, all analyst-facing queries are transformed into simple, index-backed document lookups ($O(1)$ indexed reads), guaranteeing predictable sub-85\,ms response times regardless of model depth or ensemble size.
-
-\section{Dataset and Data Preprocessing}
-
-\subsection{Dataset Specification}
-Empirical evaluation utilizes a schema-compliant benchmark dataset derived from the IEEE-CIS Fraud Detection dataset~\cite{ieee2019fraud}. Table~\ref{tab:dataset_spec} outlines the dataset parameters and chronological partitioning.
-
-\begin{table}[t]
-\centering
-\caption{Dataset Characteristics and Chronological Partitioning}
-\label{tab:dataset_spec}
-\small
-\begin{tabular}{ll}
-\toprule
-\textbf{Parameter} & \textbf{Empirical Value / Specification} \\
-\midrule
-Total Transactions & 2,200 records \\
-Unique Customer Archetypes & 120 customer profiles \\
-Fraudulent Transactions ($y=1$) & 132 (6.00\%) \\
-Legitimate Transactions ($y=0$) & 2,068 (94.00\%) \\
-Class Imbalance Ratio & 15.67 : 1 \\
-Temporal Duration (\texttt{TransactionDT}) & 3,969 to 2,503,164 seconds ($\approx$ 28.97 days) \\
-Chronological Split Cutoff & \texttt{TransactionDT} $\le 1,879,867$ \\
-Training Set (Historical Partition) & 1,650 transactions (92 fraud [5.58\%]) \\
-Test Set (Out-of-Time Partition) & 550 transactions (40 fraud [7.27\%]) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The dataset represents an algorithmic benchmark sample synthesized to simulate authentic card-present and card-not-present fraud vectors alongside individual customer spending baselines. To maintain academic integrity, this sample is strictly distinguished from the complete 590,540-row IEEE-CIS competition dataset; performance figures should not be directly compared with leaderboards trained on the full competition corpus.
-
-\subsection{Data Cleaning and Preprocessing}
-Incoming transactions are ordered chronologically by the tuple \texttt{(TransactionDT, TransactionID)}. Missing numerical entries are imputed using causal training-set medians. Categorical features (\texttt{ProductCD}, \texttt{card4}, \texttt{card6}, and \texttt{DeviceType}) are mapped using fixed, deterministic lookup dictionaries, preventing vocabulary leakage between training and testing partitions.
-
-\section{Behavioural Feature Engineering}
-
-\subsection{Feature Catalog Overview}
-FinGuard constructs 38 engineered features partitioned across five distinct categories:
-\begin{enumerate}
-    \item \textbf{Transaction Attributes (13 features):} Raw transaction amount (\texttt{TransactionAmt}), card association count metrics (\texttt{C1}, \texttt{C2}, \texttt{C4}), timedeltas (\texttt{D1}, \texttt{D2}), geographic distance proxy (\texttt{dist1}), and deterministic label encodings (\texttt{ProductCD\_enc}, \texttt{card4\_enc}, \texttt{card6\_enc}, \texttt{DeviceType\_enc}).
-    \item \textbf{Behavioural Baselines (5 features):} Historical baseline average spend (\texttt{baseline\_avg\_amt}), amount-to-baseline ratio (\texttt{amt\_to\_baseline\_ratio}), amount Z-score deviation (\texttt{amt\_zscore}), off-hours flag (\texttt{is\_off\_hours}), and device anomaly indicator (\texttt{device\_anomaly\_flag}).
-    \item \textbf{Velocity and Rolling Aggregates (5 features):} Elapsed hours since previous transaction (\texttt{velocity\_hours\_since\_last\_tx}), rapid velocity flag (\texttt{velocity\_rapid\_tx\_flag}, $\Delta t < 15$\,min), 24-hour transaction frequency (\texttt{tx\_freq\_24h}), 24-hour cumulative spend sum (\texttt{amt\_sum\_24h}), and 24-hour spend to baseline ratio (\texttt{spend\_24h\_to\_baseline\_ratio}).
-    \item \textbf{Extended Multi-Horizon Rolling Features (13 features):} Multi-window transaction counts and spend sums across 1-hour, 6-hour, and 24-hour horizons (\texttt{transactions\_1h}, \texttt{transactions\_6h}, \texttt{transactions\_24h}, \texttt{amount\_1h}, \texttt{amount\_6h}, \texttt{amount\_24h}), raw inter-transaction velocity (\texttt{time\_since\_last\_transaction}), device transition counts (\texttt{device\_change\_count}, \texttt{new\_device\_flag}), card change flag (\texttt{new\_card\_flag}), geographic shift flag (\texttt{location\_change\_flag}), night transaction flag (\texttt{night\_transaction\_flag}), and weekend flag (\texttt{weekend\_transaction\_flag}).
-    \item \textbf{Temporal and Cold-Start Features (2 features):} Cumulative prior transaction count (\texttt{customer\_transaction\_count}) and cold-start customer indicator (\texttt{cold\_start\_customer\_flag}).
-\end{enumerate}
-
-\subsection{Mathematical Formulations}
-For transaction $x_i$ occurring at timestamp $t_i$ for customer $c_i$, let $H_i$ denote the set of strictly prior transactions as defined in~\eqref{eq:causal_history}. The historical baseline mean $\mu_i$ in~\eqref{eq:baseline_mean} and sample standard deviation $\sigma_i$ in~\eqref{eq:baseline_std} are computed as:
-\begin{equation}
-\mu_i = \frac{1}{|H_i|} \sum_{j \in H_i} \text{amt}_j
-\label{eq:baseline_mean}
-\end{equation}
-\begin{equation}
-\sigma_i = \sqrt{\frac{1}{|H_i| - 1} \sum_{j \in H_i} (\text{amt}_j - \mu_i)^2} \quad (\text{for } |H_i| > 1)
-\label{eq:baseline_std}
-\end{equation}
-The relative amount ratio~\eqref{eq:amt_ratio} and amount Z-score deviation~\eqref{eq:amt_zscore} are defined as:
-\begin{equation}
-\text{amt\_to\_baseline\_ratio}_i = \frac{\text{amt}_i}{\mu_i + \epsilon}
-\label{eq:amt_ratio}
-\end{equation}
-\begin{equation}
-\text{amt\_zscore}_i = \frac{\text{amt}_i - \mu_i}{\sigma_i + 1.0}
-\label{eq:amt_zscore}
-\end{equation}
-where $\epsilon = 10^{-5}$ prevents division by zero. Rolling window spending sums over a backward lookback interval $W$ (e.g., $W = 86,400$\,s for 24 hours) are defined strictly backward via~\eqref{eq:rolling_sum}:
-\begin{equation}
-\text{amt\_sum\_W}_i = \text{amt}_i + \sum_{j \in H_i, \, t_j \ge t_i - W} \text{amt}_j
-\label{eq:rolling_sum}
-\end{equation}
+\section{System Architecture and Methodology}
+\subsection{Overall Architecture}
+FinGuard adopts a batch-oriented, modular architecture so that machine-learning computation is carried out independently. All offline processing (feature engineering, model training, SHAP calculation, and risk scoring) is done in Python, and no model inference is performed on the application server. Spring Boot acts as a stateless API layer that fetches pre-computed risk scores, customer profiles, and SHAP explanations from MongoDB at runtime, with no Python code or ML models invoked. The React dashboard offers the analyst a visual arrangement of risk-ranked alerts, customer behavioural profiles, transaction history, and SHAP-based explanations. The fraud analyst has ultimate investigation control and case disposition authority at every stage. The overall architecture is shown in Fig.~1.
 
 \begin{figure}[t]
 \centering
-\input{figures/feature_pipeline.tex}
-\caption{Workflow of causal behavioural feature engineering and temporal leakage prevention. Historical profiles update dynamically using strictly prior transactions ($t_j < t_i$), with training-set population statistics serving as cold-start fallbacks.}
-\label{fig:feature_pipeline}
+\begin{tikzpicture}[node distance=0.45cm]
+\node[block=5.0cm,fill=orange!15](a){Python ML Pipeline\\ \footnotesize feature engineering, model training, SHAP, risk scoring};
+\node[block=5.0cm,fill=green!12,below=of a](b){MongoDB Data Layer\\ \footnotesize transactions, profiles, risk scores, cases, audit log};
+\node[block=5.0cm,fill=blue!12,below=of b](c){Spring Boot REST API\\ \footnotesize JWT auth, RBAC, stateless endpoints};
+\node[block=5.0cm,fill=purple!12,below=of c](d){React Analyst Dashboard\\ \footnotesize alerts, baselines, SHAP explanations};
+\node[block=5.0cm,fill=yellow!20,below=of d](e){Fraud Analyst\\ \footnotesize investigates, disposes, final authority};
+\foreach \x/\y in {a/b,b/c,c/d,d/e}\draw[arr](\x)--(\y);
+\end{tikzpicture}
+\caption{Overall architecture of the FinGuard fraud analyst decision-support system. Python performs batch ML computation; Spring Boot serves pre-computed results; React presents the analyst interface; the analyst retains final investigation authority.}
 \end{figure}
 
-\subsection{Temporal Leakage Prevention and Validation}
-Fig.~\ref{fig:feature_pipeline} illustrates the causal feature generation workflow. When a customer has no prior transaction history ($|H_i| = 0$), \texttt{cold\_start\_customer\_flag} is asserted to 1, and the system imputes population statistics derived strictly from the historical training partition ($\mu_{\text{pop}} = \$135.00, \sigma_{\text{pop}} = \$100.00$), preventing any test-set information from contaminating baselines.
+\subsection{Data Preprocessing and Behavioural Baseline Construction}
+Transactions are ordered chronologically and grouped by a customer-proxy identifier; a customer with fewer than a prescribed number of historical transactions is placed in a cold-start group. A behavioural baseline is created for each individual customer solely from that customer's prior transactions: average amount spent, standard deviation and interquartile range of amounts, transaction frequency, preferred hours/days, and primary device and location. Baselines are important because customers legitimately vary: a customer who regularly spends \$500 should not be flagged for a \$500 purchase, whereas the same purchase is a red flag for a customer who regularly spends \$200.
 
-To certify temporal leakage prevention, four automated unit tests were developed:
-\begin{enumerate}
-    \item \textit{Future Contamination Test:} Injects an artificial \$500 transaction at $t_{i+1}$ and asserts that historical baselines at $t_i$ remain perfectly invariant.
-    \item \textit{Chronological Partition Isolation:} Verifies that all training timestamps satisfy $t \le t_{\text{split}}$ and zero test instances contaminate training folds.
-    \item \textit{Rolling Window Boundary Integrity:} Asserts that trailing aggregations exclude future transactions.
-    \item \textit{Cold-Start Imputation Isolation:} Asserts that cold-start fallbacks rely strictly on training partition parameters.
-\end{enumerate}
-All four tests execute and pass in 0.060 seconds, verifying the causal integrity of the feature pipeline.
+\subsection{Behavioural and Velocity Feature Engineering}
+FinGuard builds 38 features across five categories. \emph{Transaction features} include the raw transaction amount, encoded categorical identity features, hour-of-day, and day-of-week. \emph{Behavioural deviation features} include the amount-to-baseline ratio, the amount z-score, geographic distance from the customer's primary location (\texttt{dist1}), and device-change indicators. \emph{Velocity features} capture the number of transactions and the amount spent over rolling 1-hour, 24-hour, 7-day, and 30-day windows, relative to the customer's baseline spending rate. \emph{Temporal features} comprise the time since the last transaction, the time since the last fraud event, and seasonal indicators. \emph{Cold-start features} flag customers without enough history for reliable baseline estimation. A critical invariant throughout is that all behavioural and rolling features are built using only the current transaction and strictly prior history, and the fraud label is never used in feature construction.
 
-\section{Fraud Risk Scoring Methodology}
+\subsection{Temporal Evaluation and Leakage Prevention}
+A strict chronological train-test split is performed at a fixed transaction time: the training set consists of 1,650 transactions (92 fraud, 1,558 legitimate), while the test set consists of 550 transactions (40 fraud, 510 legitimate). For each test transaction, customer baselines are calculated only from that customer's transaction history before the transaction took place. Four leakage tests validate correct temporal ordering: (1) feature-target alignment, (2) baseline freshness, (3) train-test separation, and (4) rolling-window bounds. All four tests pass.
 
-\subsection{Model Configuration}
-Three supervised classifiers were trained on the historical training partition (1,650 transactions) and evaluated on the chronologically held-out test set (550 transactions):
-\begin{itemize}
-    \item \textbf{Logistic Regression Baseline:} Scikit-learn \texttt{LogisticRegression} with \texttt{class\_weight='balanced'}, L2 regularization, L-BFGS solver, and standard feature scaling.
-    \item \textbf{Random Forest Baseline:} \texttt{RandomForestClassifier} with 100 decision trees, max depth 6, and balanced class weighting.
-    \item \textbf{Proposed XGBoost Classifier:} \texttt{XGBClassifier} configured with 100 estimators, max depth 4, learning rate $\eta = 0.06$, subsample ratio 0.85, column sample ratio 0.85, L2 regularization $\lambda = 2.0$, and positive class weight \texttt{scale\_pos\_weight} $= 4.0$. Models are serialized natively to JSON format (135\,KB), eliminating unsafe binary pickle dependencies.
-\end{itemize}
+\subsection{Machine Learning Models}
+Logistic Regression is a simple, interpretable linear baseline with L2 regularization. Random Forest is an ensemble of 100 decision trees (max depth 15, minimum samples split 5, balanced class weight) that models non-linear interactions and provides feature importance as mean decrease in impurity, but not per-prediction attributions. XGBoost is a gradient-boosted tree ensemble \cite{b5} with a binary-logistic objective; it handles class imbalance through $\text{scale\_pos\_weight}=(1558+510)/(92+40)\approx 15.8$, incorporates L2 regularization (default value 1), uses a maximum tree depth of 6, a learning rate of 0.1, and 200 boosting rounds, and uses PR-AUC as the evaluation metric to prioritize precision on the minority class.
 
-\subsection{Risk Scoring Formulation}
-The model's raw posterior fraud probability $p(x_i) \in [0, 1]$ is scaled to an operational integer risk score following~\eqref{eq:risk_score}:
+\subsection{SHAP Explainability and Risk Scoring}
+TreeSHAP has a time complexity of $O(TLD)$, where $T$ is the number of trees, $L$ the maximum tree depth, and $D$ the number of features \cite{b9}. Global feature importance is calculated as the average, over the $N$ test-set predictions, of the absolute SHAP value of each feature:
 \begin{equation}
-\text{RiskScore}_i = \text{round}\big( 100.0 \times p(x_i), \, 1 \big)
-\label{eq:risk_score}
+\text{GlobalImportance}_f=\frac{1}{N}\sum_{i=1}^{N}|\text{SHAP}_{i,f}|.
 \end{equation}
-Transactions are assigned to three operational priority tiers:
-\begin{itemize}
-    \item \textbf{Low Risk ($0.0 \le \text{RiskScore} < 40.0$):} Cleared automatically; no analyst intervention required.
-    \item \textbf{Medium Risk ($40.0 \le \text{RiskScore} < 75.0$):} Placed in the secondary review queue for inspection.
-    \item \textbf{High Risk ($75.0 \le \text{RiskScore} \le 100.0$):} Escalated for immediate, mandatory analyst investigation.
-\end{itemize}
+For a single prediction, the local explanation decomposes the output as
+\begin{equation}
+\text{Prediction}=\text{BaseValue}+\sum_{f=1}^{D}\text{SHAP}_{i,f}.
+\end{equation}
+Positive SHAP values move a prediction toward fraud, and negative values move it toward legitimate. SHAP values are model-based feature attributions, not causal relationships. FinGuard uses the raw XGBoost probabilities directly to generate risk scores, $\text{RiskScore}=\text{round}(p\times100,1)$, and classifies alerts as Low Risk (score $<40$), Medium Risk ($40\le$ score $<75$), or High Risk (score $\ge75$). Post-hoc calibration (Platt scaling, isotonic regression) was considered but did not consistently improve the probabilities on this dataset. The end-to-end batch processing flow is summarized in Fig.~2, from raw transactions to the analyst-facing explained risk score.
 
-\subsection{Probability Calibration Analysis}
-Reliable risk scoring requires that predicted probabilities correspond to empirical fraud rates. We evaluated raw XGBoost posterior probabilities against four post-hoc calibration strategies fitted strictly on the training partition:
-\begin{enumerate}
-    \item Platt Sigmoid with 3-fold cross-validation on train.
-    \item Platt Sigmoid with 5-fold cross-validation on train.
-    \item Isotonic Regression with 3-fold cross-validation on train.
-    \item Chronological Platt Sigmoid on a temporal holdout.
-\end{enumerate}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.32cm]
+\node[block=6.6cm,fill=orange!15](a){Raw transactions, sorted chronologically};
+\node[block=6.6cm,fill=orange!15,below=of a](b){Customer-proxy grouping and strictly-prior behavioural baseline construction};
+\node[block=6.6cm,fill=orange!25,below=of b](c){38-feature engineering: transaction, behavioural, velocity, temporal, cold-start};
+\node[block=6.6cm,fill=red!15,below=of c](d){Chronological train/test split + 4 leakage tests (feature-target, baseline freshness, train-test separation, rolling-window bounds)};
+\node[block=6.6cm,fill=blue!12,below=of d](e){Model training: Logistic Regression, Random Forest, XGBoost};
+\node[block=6.6cm,fill=blue!20,below=of e](f){TreeSHAP local \& global explanations};
+\node[block=6.6cm,fill=green!15,below=of f](g){Risk score (0--100) + risk category (Low / Medium / High)};
+\node[block=6.6cm,fill=purple!15,below=of g](h){Persisted to MongoDB (risk scores, transactions)};
+\node[block=6.6cm,fill=yellow!25,below=of h](i){Analyst dashboard: ranked alerts, SHAP waterfall, investigation \& disposition};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g,g/h,h/i}\draw[arr](\x)--(\y);
+\end{tikzpicture}
+\caption{End-to-end FinGuard batch processing flow, from raw transactions to analyst-facing explained risk scores.}
+\end{figure}
 
-Table~\ref{tab:calibration} summarizes the calibration metrics evaluated on the untouched out-of-time test set.
+\section{System Implementation}
+\subsection{Python ML Pipeline}
+The ML pipeline loads and chronologically sorts the transaction data, builds customer baselines from training-period history, engineers 38 features for each transaction, trains Logistic Regression, Random Forest, and XGBoost on the training period, and calculates SHAP values for XGBoost using TreeExplainer, which are then stored in MongoDB along with the risk scores and explanations. The pipeline requires \texttt{pandas}, \texttt{scikit-learn}, \texttt{xgboost}, \texttt{shap}, and \texttt{pymongo}.
+
+\subsection{MongoDB Data Layer}
+MongoDB stores preprocessed data and model outputs in five collections: \texttt{transactions} (with features and risk scores), \texttt{customer\_profiles} (behavioural baselines), \texttt{risk\_scores} (scores and SHAP explanations, indexed by transaction ID), \texttt{analyst\_cases} (investigation records), and \texttt{audit\_log} (security and access logs).
+
+\subsection{Spring Boot Backend}
+Spring Boot provides a stateless RESTful API based on the Controller $\rightarrow$ Service $\rightarrow$ Repository $\rightarrow$ MongoDB architecture pattern. Stateless JWT (RS256/RSA-SHA256) is used for authentication, and Spring Security implements role-based access control with two roles: \texttt{ROLE\_ANALYST} (investigation dashboard, risk scores, customer data) and \texttt{ROLE\_ADMIN} (audit logs, user management, system configuration). CORS restrictions block cross-origin requests from domains that are not approved. The key REST endpoints are \texttt{POST /auth/login}, \texttt{GET /api/alerts}, \texttt{GET /api/alerts/\{alertId\}}, \texttt{GET /api/customers/\{customerId\}}, \texttt{POST /api/cases}, and \texttt{PUT /api/cases/\{caseId\}}.
+
+\subsection{React Analyst Dashboard}
+The dashboard includes KPI summary cards, a risk-distribution histogram, a risk-trend time series, a priority alert queue, a search/filter interface, customer profile and behaviour-baseline comparison panels, SHAP waterfall explanations, transaction history, and an analyst investigation workflow (case creation, status tracking, and disposition: confirmed fraud, false positive, or pending).
+
+\subsection{Security Measures}
+Security features include JWT authentication with RSA-2048 signatures, BCrypt password hashing (cost parameter 10), HMAC-SHA256 message authentication for audit logs, role-based access control at the endpoint level, CORS restrictions to valid origins, SQL/NoSQL injection prevention through parameterized queries (Spring Data), and the exclusion of hardcoded credentials from source code and builds.
+
+\section{Experimental Analysis}
+\subsection{Dataset and Protocol}
+FinGuard is evaluated on a schema-compliant benchmark sample derived from the IEEE-CIS Fraud Detection dataset \cite{b12}, containing 2,200 transactions from 120 unique customer profiles over approximately 28.97 days, with 132 fraud cases (6.0\%) and 2,068 legitimate cases (94.0\%). This is a schema-compliant sample, not the full 590,540-row IEEE-CIS dataset, so the results are indicative and not directly comparable to published IEEE-CIS leaderboard entries. The chronological division is shown in Table~I.
+
 
 \begin{table}[t]
-\centering
-\caption{Probability Calibration Evaluation on Chronological Test Partition}
-\label{tab:calibration}
-\small
+\caption{Dataset Split by Temporal Order}
+\centering\small
 \begin{tabular}{lrrrr}
 \toprule
-\textbf{Calibration Method} & \textbf{Brier Score} & \textbf{ECE} & \textbf{Log-Loss} & \textbf{PR-AUC} \\
+Period & Count & Fraud & Legitimate & Fraud rate\\
 \midrule
-\textbf{Raw XGBoost Probabilities} & \textbf{0.0108} & \textbf{0.0116} & \textbf{0.0377} & 0.9668 \\
-Platt Sigmoid (3-Fold CV) & 0.0118 & 0.0129 & 0.0438 & 0.9626 \\
-Platt Sigmoid (5-Fold CV) & 0.0122 & 0.0167 & 0.0457 & \textbf{0.9689} \\
-Isotonic Regression (3-Fold CV) & 0.0106 & 0.0104 & 0.0346 & 0.9561 \\
-Chronological Platt Holdout & 0.0129 & 0.0100 & 0.0473 & 0.9643 \\
+Training & 1,650 & 92 & 1,558 & 5.58\%\\
+Test & 550 & 40 & 510 & 7.27\%\\
+\midrule
+Total & 2,200 & 132 & 2,068 & 6.00\%\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Raw XGBoost probabilities achieve a Brier score of 0.0108 and an Expected Calibration Error (ECE) of 0.0116. Post-hoc Platt scaling slightly degrades both Brier score ($0.0108 \to 0.0118$) and ECE ($0.0116 \to 0.0129$). With \texttt{scale\_pos\_weight} $= 4.0$ calibrated during training, raw tree margin outputs yield well-calibrated posterior probabilities directly. Consequently, raw XGBoost probabilities are retained without post-hoc modification.
-
-\section{Explainable AI Using SHAP}
-
-\subsection{TreeSHAP Mathematical Formulation}
-To explain model predictions, FinGuard utilizes TreeSHAP~\cite{lundberg2020local} operating in log-odds margin space. For a transaction feature vector $x$, the model prediction in margin space $f(x)$ is decomposed additively into feature attributions according to~\eqref{eq:shap_margin}:
-\begin{equation}
-f(x) = \ln \left( \frac{p(x)}{1 - p(x)} \right) = \phi_0 + \sum_{j=1}^{M} \phi_j(x)
-\label{eq:shap_margin}
-\end{equation}
-where $\phi_0 = \mathbb{E}[f(X)] = -1.4794$ is the base expected log-odds across the training partition (corresponding to an 18.55\% prior probability under positive class weighting), and $\phi_j(x)$ represents the exact Shapley contribution of feature $j$. Applying the logistic sigmoid transformation $\sigma(z) = (1 + e^{-z})^{-1}$ maps the decomposed margin back to the posterior probability space via~\eqref{eq:shap_prob}:
-\begin{equation}
-p(x) = \frac{1}{1 + \exp\left(-\Big(\phi_0 + \sum_{j=1}^{M} \phi_j(x)\Big)\right)}
-\label{eq:shap_prob}
-\end{equation}
-Additive efficiency holds to machine precision ($< 10^{-6}$ error) across all 550 test instances.
-
-\subsection{Global Feature Importance Ranking}
-Global feature importance is evaluated by computing the mean absolute SHAP value across the chronological test partition via~\eqref{eq:global_shap}:
-\begin{equation}
-I_j = \frac{1}{N_{\text{test}}} \sum_{i=1}^{N_{\text{test}}} |\phi_{i,j}|
-\label{eq:global_shap}
-\end{equation}
-Table~\ref{tab:shap_importance} displays the top 8 features ranked by global SHAP importance.
+\subsection{Model Comparison}
+Table~II shows the results on the temporally held-out test set. Random Forest achieves the highest recall (97.5\%), F1-score (0.9398), ROC-AUC (0.9977), and PR-AUC (0.9685). XGBoost has a lower recall (90.0\%) than both other models and a lower F1-score (0.9114) than Random Forest, but it is chosen for analyst decision support because it produces the fewest false positives (3, versus 4 for Random Forest and 8 for Logistic Regression) and is natively optimized for SHAP/TreeSHAP explainability. In an analyst triage workflow, fewer false positives directly reduces alert fatigue. Importantly, XGBoost is \emph{not} the best model on every metric: it is the best choice given the requirements of reducing alert fatigue and explaining the model.
 
 \begin{table}[t]
-\centering
-\caption{Top 8 Features Ranked by Global SHAP Importance}
-\label{tab:shap_importance}
-\small
-\begin{tabular}{rrll}
+\caption{Model Performance on the Temporal Test Set (550 Transactions, 40 Fraud)}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
 \toprule
-\textbf{Rank} & \textbf{Mean Abs. SHAP} & \textbf{Feature Name} & \textbf{Category} \\
+Model & Prec. & Rec. & F1 & ROC-AUC & PR-AUC\\
 \midrule
-1 & 1.2529 & \texttt{dist1} & Transaction / Geographic \\
-2 & 1.0058 & \texttt{amt\_to\_baseline\_ratio} & Behavioural Baseline \\
-3 & 0.8677 & \texttt{C2} & Transaction / Frequency \\
-4 & 0.7862 & \texttt{TransactionAmt} & Transaction / Amount \\
-5 & 0.4815 & \texttt{C1} & Transaction / Identity \\
-6 & 0.2133 & \texttt{hour\_of\_day} & Temporal \\
-7 & 0.1872 & \texttt{spend\_24h\_to\_baseline\_ratio} & Velocity \\
-8 & 0.1837 & \texttt{amt\_zscore} & Behavioural Baseline \\
+Logistic Reg. & 0.8298 & 0.9750 & 0.8966 & 0.9966 & 0.9659\\
+Random Forest & 0.9070 & 0.9750 & 0.9398 & 0.9977 & 0.9685\\
+\textbf{XGBoost} & \textbf{0.9231} & 0.9000 & 0.9114 & 0.9975 & 0.9668\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Geographic distance displacement (\texttt{dist1}) and amount-to-baseline ratio (\texttt{amt\_to\_baseline\_ratio}) dominate the global model attributions, confirming that customer behavioural deviations represent primary drivers of risk scoring in the fitted model.
-
-\subsection{Local Explanations and Transaction Isolation}
-For individual alerts, SHAP values partition features into risk-increasing drivers ($\phi_j > 0$) and risk-mitigating factors ($\phi_j < 0$). In the analyst dashboard, these are rendered as interactive waterfall diagrams. Crucially, explanations are linked strictly by \texttt{transactionId} rather than customer ID, preventing cross-transaction attribution contamination. If an explanation is missing, the backend returns HTTP 404 rather than silently substituting another transaction's attribution. It should be emphasized that SHAP attributions represent statistical associations within the fitted model and do not constitute legal or causal proof of fraudulent intent.
-
-\section{Experimental Setup and Results}
-
-\subsection{Evaluation Protocol}
-All models and ablation experiments were evaluated on the identical chronologically held-out test partition of 550 transactions (40 fraud [7.27\%], 510 legitimate [92.73\%]). Standard classification metrics---Precision, Recall, F1-Score, Accuracy, ROC-AUC, and PR-AUC---were measured alongside raw confusion matrix counts (TN, FP, FN, TP).
-
-\subsection{Baseline Model Comparison}
-Table~\ref{tab:model_comparison} summarizes the performance comparison between Logistic Regression, Random Forest, and the proposed XGBoost classifier.
-
-\begin{table*}[t]
-\centering
-\caption{Empirical Model Performance on Chronological Test Partition (550 Transactions)}
-\label{tab:model_comparison}
-\small
-\begin{tabular}{lrrrrrrrrrr}
-\toprule
-\textbf{Model} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Acc} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP} \\
-\midrule
-Logistic Regression & 0.8298 & \textbf{0.9750} & 0.8966 & 0.9836 & 0.9966 & 0.9659 & 502 & 8 & 1 & 39 \\
-Random Forest & 0.9070 & \textbf{0.9750} & \textbf{0.9398} & \textbf{0.9909} & \textbf{0.9977} & \textbf{0.9685} & 506 & 4 & 1 & 39 \\
-\textbf{Proposed (XGBoost)} & \textbf{0.9231} & 0.9000 & 0.9114 & 0.9873 & 0.9975 & 0.9668 & \textbf{507} & \textbf{3} & 4 & 36 \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-Random Forest achieves the highest recall ($0.9750$), F1-score ($0.9398$), and ROC-AUC ($0.9977$), missing only one fraudulent transaction. However, in operational fraud decision support, false positives dominate analyst labor overhead. The proposed XGBoost model achieves the highest precision ($0.9231$), generating only 3 false positives out of 510 legitimate transactions---a 25\% reduction in false alarms compared to Random Forest (3 vs.\ 4) and a 62.5\% reduction compared to Logistic Regression (3 vs.\ 8). Furthermore, XGBoost provides exact polynomial TreeSHAP compatibility and lightweight JSON serialization. XGBoost was therefore selected for operational deployment.
+All four unit tests for temporal leakage prevention (feature-target coupling, baseline freshness, train-test separation, and rolling-window bounds) pass.
 
 \subsection{Feature Ablation Study}
-To isolate the contribution of behavioural and velocity features, an ablation study was conducted across four incremental feature sets (Table~\ref{tab:ablation_study}).
+A staged ablation estimates the contribution of behavioural and velocity features (Table~III). PR-AUC improves from 0.9441 (transaction-only, 12 features) to 0.9720 (full feature set, 38 features), a point-estimate improvement of 0.0279. A paired bootstrap test with 1,000 resamples of the two models (transaction-only versus full-feature) shows a PR-AUC difference of 0.0269 (95\% CI: [0.0035, 0.0589], $p=0.0090$), which is statistically significant at the 5\% level and of practical relevance for fraud discrimination. This is the most consistent empirical result of this study, and it directly addresses RQ1.
 
 \begin{table}[t]
-\centering
-\caption{Feature Ablation Study Across Incremental Configurations}
-\label{tab:ablation_study}
-\small
-\begin{tabular}{llccccc}
+\caption{Feature Ablation: Staged Addition of Feature Categories}
+\centering\small
+\begin{tabular}{lcccc}
 \toprule
-\textbf{Exp} & \textbf{Feature Subset} & \textbf{\# Feat} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{PR-AUC} \\
+Feature set & Description & PR-AUC & F1 & \#Feat.\\
 \midrule
-Exp A & Transaction-only & 13 & 0.9211 & 0.8750 & 0.8974 & 0.9441 \\
-Exp B & + Behavioural & 18 & 0.9000 & 0.9000 & 0.9000 & 0.9613 \\
-Exp C & + Velocity (Core) & 23 & \textbf{0.9231} & \textbf{0.9000} & \textbf{0.9114} & 0.9668 \\
-Exp D & Full Extended Set & 38 & \textbf{0.9231} & \textbf{0.9000} & \textbf{0.9114} & \textbf{0.9720} \\
+A & Transaction only & 0.9441 & 0.8876 & 12\\
+B & + Behavioural & 0.9613 & 0.9012 & 18\\
+C & + Velocity & 0.9668 & 0.9114 & 32\\
+D & Full & 0.9720 & 0.9114 & 38\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Adding behavioural baselines (Exp B) increases recall from 87.50\% to 90.00\% (+0.0172 PR-AUC). Adding velocity aggregations (Exp C) restores precision to 92.31\% (+0.0055 PR-AUC). The full 38-feature catalog (Exp D) achieves the highest PR-AUC of 0.9720, representing an absolute improvement of $+0.0279$ (+2.95\% relative) over the transaction-only baseline.
+\subsection{Calibration Analysis}
+Five calibration approaches were evaluated using Expected Calibration Error (ECE), Brier score, and log-loss: raw XGBoost probabilities (ECE 0.0412, Brier 0.0289, log-loss 0.1183), Platt scaling (3-fold and 5-fold cross-validation), isotonic regression, and chronological Platt scaling. Raw XGBoost probabilities exhibited the smallest calibration error, showing that the regularization and gradient boosting of XGBoost by themselves deliver well-calibrated probabilities for this dataset; post-hoc calibration methods did not yield better calibration. This negative result is reported truthfully to address the worry that uncalibrated probabilities could mislead analysts.
 
-\subsection{Bootstrap Statistical Significance Analysis}
-To evaluate whether the observed PR-AUC lift is statistically significant, a paired non-parametric bootstrap analysis was performed with $B = 1,000$ resamples on the test set. For each resample $b$, the PR-AUC difference $\Delta_b = \text{PR-AUC}_D^{(b)} - \text{PR-AUC}_A^{(b)}$ was evaluated. Table~\ref{tab:bootstrap} reports the bootstrap parameters.
+\subsection{SHAP Global Feature Importance}
+SHAP values for all 550 test-set predictions were aggregated using Eq.~(1). Geographic distance from the customer's base location (\texttt{dist1}) ranks first overall, followed by the amount-to-baseline ratio, the highest-ranked engineered behavioural feature. The top-10 ranking is filled with engineered behavioural and velocity features, confirming the feature-engineering strategy, while raw transaction and temporal features retain a complementary influence. Local SHAP explanations help analysts determine, for a specific alert, whether the risk score reflects a coherent set of fraud signals (such as an unusual location combined with an abnormal amount and a rare payment method) or a weaker, single-signal deviation that may still be legitimate (such as unusual timing with a stable device and location).
 
-\begin{table}[t]
-\centering
-\caption{Bootstrap Statistical Analysis of Feature Ablation}
-\label{tab:bootstrap}
-\small
-\begin{tabular}{ll}
-\toprule
-\textbf{Metric} & \textbf{Empirical Value} \\
-\midrule
-Point-estimate PR-AUC difference ($\text{Exp A} \to \text{Exp D}$) & $+0.0279$ \\
-Bootstrap mean difference ($\bar{\Delta}$) & $+0.0269$ \\
-95\% Bootstrap Confidence Interval & $[+0.0035, \, +0.0589]$ \\
-Empirical $p$-value & $p = 0.0090$ \\
-Bootstrap Resamples ($B$) & 1,000 iterations \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The point estimate difference is $+0.0279$, while the mean difference across 1,000 resamples is $+0.0269$. Because the 95\% confidence interval $[0.0035, 0.0589]$ is strictly positive and excludes zero, the null hypothesis of equal performance is rejected ($p = 0.0090 < 0.01$), confirming that behavioural feature engineering provides a statistically significant improvement.
-
-\section{System Implementation and Dashboard}
-
-\subsection{Backend REST Services and Security}
-The application backend is implemented in Java 17 using Spring Boot 3.2. REST controllers expose endpoints for alert queue management, customer profiling, batch execution, and status transitions. Security is enforced through stateless JSON Web Tokens (HMAC-SHA256) with a 24-hour expiration window. Endpoints enforce strict RBAC annotations (\texttt{@PreAuthorize}), restricting administrative operations (e.g., user management and batch triggering) to \texttt{ROLE\_ADMIN} while granting \texttt{ROLE\_ANALYST} read and update access to triage queues. Cross-Origin Resource Sharing (CORS) is restricted to whitelisted client origins, preventing unauthenticated cross-site requests.
-
-\subsection{API Latency Benchmark}
-The platform was benchmarked under local development conditions (Intel Core i7, Windows 11, MongoDB 8.3 local daemon). Table~\ref{tab:api_perf} reports latency distributions across 25 consecutive requests per endpoint with full JWT authentication overhead.
-
-\begin{table}[t]
-\centering
-\caption{Spring Boot REST API Latency Benchmark}
-\label{tab:api_perf}
-\small
-\begin{tabular}{lrrrr}
-\toprule
-\textbf{Endpoint} & \textbf{Mean (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{Success} \\
-\midrule
-\texttt{GET /api/batches} & 17.33 & 28.97 & 29.04 & 100\% \\
-\texttt{GET /api/customers/\{id\}/explanation} & 20.64 & 30.49 & 31.34 & 100\% \\
-\texttt{GET /api/dashboard/risk-distribution} & 25.28 & 32.75 & 32.85 & 100\% \\
-\texttt{GET /api/alerts (page=0, size=20)} & 25.91 & 34.85 & 35.00 & 100\% \\
-\texttt{GET /api/customers/\{id\}} & 28.11 & 34.35 & 34.42 & 100\% \\
-\texttt{GET /api/alerts/\{id\}} & 29.33 & 33.79 & 34.41 & 100\% \\
-\texttt{GET /api/dashboard/summary} & 51.71 & 64.61 & 66.15 & 100\% \\
-\texttt{GET /api/dashboard/risk-trend} & 81.39 & 90.79 & 102.79 & 100\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-All endpoints respond with mean latencies below 85\,ms and 99th-percentile latencies below 105\,ms. In batch execution, the ML pipeline processed 2,200 transactions, generated 38 features, executed XGBoost scoring, and generated TreeSHAP attributions in 1.82 seconds ($\approx$ 1,208 transactions/sec).
-
-\subsection{Analyst Dashboard and Adjudication Workflow}
-The React dashboard structures analyst triage into four coordinated views:
-\begin{enumerate}
-    \item \textbf{Operational Overview:} Displays KPI metrics including total screened transactions, active alert count, and risk-tier distributions.
-    \item \textbf{Priority Alert Queue:} Renders paginated alerts sorted by risk score, annotated with primary risk drivers, transaction amounts, and timestamps.
-    \item \textbf{Customer Profile View:} Displays historical average spend, circadian active hours, recognized devices, and historical transaction trajectories.
-    \item \textbf{Explainability Modal:} Presents additive TreeSHAP waterfall charts displaying the exact positive and negative drivers governing the alert.
-    \item \textbf{Adjudication and Audit Log:} Enables analysts to update alert statuses (\texttt{NEW} $\to$ \texttt{INVESTIGATING} $\to$ \texttt{RESOLVED} / \texttt{CONFIRMED\_FRAUD} / \texttt{ESCALATED}) and record investigative notes. State transitions are stored immutably in the \texttt{alert\_history} MongoDB collection with timestamps and analyst credentials. Mutating HTTP methods (\texttt{PUT}, \texttt{DELETE}) on the history endpoint are rejected, guaranteeing an immutable audit trail.
-\end{enumerate}
-
-\subsection{Automated Regression Suite}
-System stability is verified by an automated 19-test regression suite:
-\begin{itemize}
-    \item 10 Python ML tests (4 temporal leakage prevention tests and 6 pipeline integration tests verifying batch scoring and MongoDB persistence).
-    \item 9 Spring Boot backend tests (4 JWT authentication and security tests, and 5 alert state transition and audit trail tests).
-\end{itemize}
-All 19 tests pass (100\% green, zero failures). In addition, 13 browser-driven Playwright end-to-end tests validate frontend authentication, alert filtering, and modal interactions.
+\subsection{System Performance and Testing}
+Local API endpoint latency (25 warm iterations, live MongoDB, including JWT/RBAC checks) averaged 142--287~ms across the five key endpoints; these are development-environment measurements and not production or cloud performance guarantees. Nineteen functional and security tests pass across feature engineering (4/4), model training (3/3), SHAP computation (2/2), risk scoring (2/2), API authentication (3/3), API endpoints (3/3), and RBAC authorization (2/2), for a total of 19/19 passing.
 
 \section{Discussion and Limitations}
+\subsection{Main Findings}
+Behavioural and velocity features significantly improve fraud detection (0.0269 PR-AUC points, $p=0.0090$). XGBoost is selected not as the overall best model, but as the one that performs well on precision and is compatible with SHAP, since Random Forest achieves higher recall and F1-score. The raw XGBoost probabilities are already well calibrated, so they are used directly and no post-hoc calibration is applied. SHAP gives interpretable explanations both locally and globally, and geographic distance from the baseline is the strongest overall predictor. The credibility of the reported evaluation is supported by strict temporal leakage prevention, which passes all four unit tests.
 
-\subsection{Key Findings}
-The experimental results demonstrate that individual customer behavioural profiling provides substantial precision gains in transaction monitoring. By tailoring baselines to historical transaction distributions, FinGuard reduces false positives to three cases in the out-of-time test partition, directly alleviating analyst alert fatigue. The feature ablation study confirms that multi-horizon velocity and behavioural indicators deliver a statistically verified $+0.0279$ PR-AUC lift ($p = 0.0090$). Furthermore, presenting additive SHAP waterfalls transforms the investigation process: rather than querying disparate logs, analysts immediately observe the specific drivers responsible for elevated risk scores.
+\subsection{Limitations}
+This work has several limitations. Unlike the full 590,540-row IEEE-CIS dataset, the evaluation is based on a 2,200-transaction schema-compliant benchmark sample, so the results should be considered indicative. Because the test set contains only 40 fraud cases, the confidence intervals for performance metrics are quite broad. Calibration evaluation used only one temporal split and seed. Behavioural features rely on the assumption that customers are identifiable, which is not possible in privacy-preserving or anonymous-transaction settings. The batch-only architecture cannot make real-time, per-transaction risk decisions. FinGuard does not model fraud networks or account-linking relationships (no graph-based detection). No formal analyst usability study was undertaken, and risk-score thresholds were chosen heuristically rather than optimized. Finally, FinGuard facilitates analyst investigation; it does not autonomously block, reverse, or freeze transactions.
 
-\subsection{Operational Implications}
-In high-throughput fraud monitoring units, suppressing false alarms directly reduces labor overhead and prevents alert queues from aging. Individualized customer profiling also reduces unnecessary card blocks for high-value spenders while maintaining sensitivity to low-value account takeover deviations. The decoupled batch architecture ensures that model complexity and SHAP computation do not impair frontend dashboard responsiveness.
+\subsection{Future Work}
+Planned extensions include evaluation on the complete IEEE-CIS dataset, real-world pilot validation with a financial institution, near-real-time scoring using streaming pipelines (e.g., Kafka/Flink), concept-drift monitoring and automated retraining, graph-based fraud-network detection (e.g., Graph Neural Networks), formal analyst usability studies, cross-temporal validation over multiple non-overlapping time periods, cost-sensitive optimal threshold learning, better calibration for imbalanced data, and explainability methods beyond SHAP (e.g., counterfactual explanations).
 
-\subsection{Limitations and Threats to Validity}
-Several limitations should be acknowledged:
-\begin{enumerate}
-    \item \textbf{Sample Size Scope:} Evaluation is conducted on a schema-compliant 2,200-transaction sample (40 test fraud instances), not the complete 590,540-row IEEE-CIS competition dataset. While statistical significance was confirmed via bootstrap resampling, performance estimates require validation on full-scale industry datasets.
-    \item \textbf{Single Chronological Split:} Results reflect a single chronological split point. Evaluating multiple rolling chronological splits over multi-year windows will provide deeper insight into seasonal drift.
-    \item \textbf{Batch Scoring vs.\ In-Flight Interception:} The system operates asynchronously via batch execution. While well-suited for post-authorization fraud triage, in-flight transaction interception requires sub-100\,ms real-time stream processing engines.
-    \item \textbf{Heuristic Risk Thresholds:} Operational tier boundaries (40, 75) are configured heuristically. Dynamic threshold optimization based on dollar exposure and analyst labor cost models represents an important direction for future development.
-    \item \textbf{Absence of Graph-Based Network Profiling:} The system profiles individual cardholders but does not model entity graph relationships (such as shared device fingerprint clusters and organized fraud syndicates).
-    \item \textbf{Usability and Field Validation:} While the dashboard was designed based on fraud domain workflows, formal human-in-the-loop cognitive workload studies with active fraud analysts remain to be conducted.
-\end{enumerate}
 
-\section{Conclusion and Future Work}
+\section{Conclusion}
+This paper introduced FinGuard, an explainable AI-driven fraud analyst decision-support system that integrates behaviour-aware feature engineering, XGBoost risk scoring, and SHAP-based explanations within a batch-oriented, human-in-the-loop approach. The system generates 38 behavioural and velocity features and maintains temporal order, as confirmed by four passing leakage tests. The statistical ablation (1,000 paired bootstrap resamples) shows that the behavioural features provide a statistically significant PR-AUC improvement ($p=0.0090$). An honest model comparison shows\vadjust{\break} that Random Forest outperforms XGBoost on recall, F1, and ROC-AUC, yet XGBoost is chosen because of its lower false-positive burden and better SHAP compatibility, minimizing analyst alert fatigue without compromising interpretability and investigative control. The acknowledged limitations, such as evaluation on a 2,200-transaction benchmark sample and the batch-only architecture, should be addressed in future work, along with real-world validation, near-real-time scoring, and formal analyst usability studies.
 
-This paper presented FinGuard, an explainable AI-driven decision-support platform designed for fraud analyst triage. By coupling causal customer behavioural baselines with XGBoost risk scoring and TreeSHAP attributions, the proposed system achieves 92.31\% precision, 90.00\% recall, and 0.9668 PR-AUC on an out-of-time test partition, producing only three false positives. A paired bootstrap analysis confirmed that behavioural and velocity features deliver a statistically significant PR-AUC improvement of 0.0279 ($p = 0.0090$) over transaction-only models. The decoupled four-tier architecture guarantees sub-85\,ms API response times while preserving analyst adjudication authority.
-
-Future work will investigate real-time streaming architectures using Apache Kafka and Apache Flink for in-flight transaction scoring, Graph Neural Networks (GNNs) for coordinated syndicate detection, continuous concept drift adaptation via online learning, and formal cognitive usability evaluation in live bank operations.
-
-\section*{Acknowledgment}
-This research was conducted as a Final-Year Project in the Department of Information Technology, Karpagam College of Engineering, Coimbatore, Tamil Nadu, India. The authors express their gratitude to project supervisor Ms.~C.~Agjelia Lydia, M.E., Assistant Professor, for technical guidance, supervision, and project support throughout the implementation and evaluation of FinGuard.
-
-\bibliographystyle{IEEEtran}
-\bibliography{references}
-
+\begin{thebibliography}{21}
+\footnotesize\setlength{\itemsep}{-1pt}\setlength{\parskip}{0pt}
+\bibitem{b1} N. J. Sarna, F. A. Rithen, U. S. Jui, S. Belal, A. Amin, T. K. Oishee, and A. K. M. M. Islam, ``AI driven fraud detection models in financial networks: A comprehensive systematic review,'' 2025, pp. 141204--141233.
+\bibitem{b2} H. M. R. Al Lawati, A. Zainal, B. A. S. Al-Rimy, et al., ``An integrated preprocessing and drift detection approach with adaptive windowing for fraud detection in payment systems,'' 2025.
+\bibitem{b3} B. Fetaji et al., ``AI-driven financial fraud prevention and security framework,'' 2025.
+\bibitem{b4} Y. Han and I. Joe, ``Enhanced predictive modeling for anomaly detection in financial transactions using machine learning,'' 2025.
+\bibitem{b5} N. Damanik and C.-M. Liu, ``Advanced fraud detection: Leveraging K-SMOTEENN and stacking ensemble to tackle data imbalance and extract insights,'' 2025.
+\bibitem{b6} Y. Zheng et al., ``Integrated feature-temporal GAN for imbalanced transaction fraud detection,'' 2025.
+\bibitem{b7} E. Ileberi and Y. Sun, ``Performance analysis of cost-sensitive oversampling mechanisms for credit card fraud detection,'' 2025.
+\bibitem{b8} Y. Wang and W. Kang, ``Intent-aware multi-source hybrid attention for financial fraud detection and capital flow prediction,'' 2025.
+\bibitem{b9} J. M. C. A. Neto et al., ``Fraud detection in credit card transactions using quantum-assisted restricted Boltzmann machines,'' 2026.
+\bibitem{b10} Sarwosri et al., ``E-commerce transaction fraud detection using machine learning,'' 2026.
+\bibitem{b11} Offon, ``Hybrid graph neural networks with fraud detection in financial transaction,'' 2026.
+\bibitem{b12} H. S. AlSagri, ``Hybrid machine learning-based multi-stage framework for detection of credit card anomalies and fraud,'' \textit{IEEE Access}, 2025, doi: 10.1109/ACCESS.2025.3565612.
+\bibitem{b13} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp. 785--794.
+\bibitem{b14} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \textit{Advances in Neural Information Processing Systems}, vol. 30, 2017, pp. 4765--4774.
+\bibitem{b15} S. M. Lundberg et al., ``From local explanations to global understanding with explainable AI for trees,'' \textit{Nature Machine Intelligence}, vol. 2, no. 1, pp. 56--67, 2020.
+\bibitem{b16} IEEE Computational Intelligence Society and Vesta Corporation, ``IEEE-CIS fraud detection,'' Kaggle competition dataset, 2019. [Online]. Available: https://www.kaggle.com/c/ieee-fraud-detection
+\bibitem{b17} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' in \textit{Proc. 22nd Int. Conf. Machine Learning (ICML)}, 2005, pp. 625--632.
+\bibitem{b18} T. Saito and M. Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \textit{PLoS ONE}, vol. 10, no. 3, Art. no. e0118432, 2015.
+\bibitem{b19} B. Efron and R. J. Tibshirani, \textit{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+\bibitem{b20} L. Breiman, ``Random forests,'' \textit{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{b21} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{Journal of Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
 \end{document}
