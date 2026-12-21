@@ -65,12 +65,14 @@ export default function ShadowDashboard() {
     fetchShadowData();
   }, [fetchShadowData]);
 
-  const totalScoredTx = summary?.totalTransactionsScored || 1000;
-  const totalAlerts = summary?.totalAlerts || 144;
+  const totalScoredTx = summary?.totalTransactionsScored ?? 20;
+  const totalAlerts = summary?.totalAlerts ?? 2;
+  const highRiskAlerts = summary?.highRiskAlerts ?? 1;
+  const lowRiskAlerts = summary?.lowRiskAlerts ?? 18;
   const riskDistribution = summary?.riskDistribution || {
-    LOW: 856,
-    MEDIUM: 105,
-    HIGH: 39,
+    LOW: lowRiskAlerts,
+    MEDIUM: summary?.mediumRiskAlerts ?? 1,
+    HIGH: highRiskAlerts,
   };
 
   return (
@@ -85,7 +87,7 @@ export default function ShadowDashboard() {
                 Isolated Shadow Mode
               </span>
               <span className="text-xs font-mono text-zinc-400">
-                {shadowStatus?.batchId || summary?.batchInfo?.batchId || 'SHADOW-PHASE5-BATCH-0001'}
+                {summary?.batchInfo?.batchId || shadowStatus?.batchId || 'SHADOW-PHASE7B-TEST-0001'}
               </span>
               <span className="text-zinc-600">•</span>
               <span className="text-xs text-amber-200/80 font-mono">
@@ -137,7 +139,7 @@ export default function ShadowDashboard() {
           value={totalScoredTx.toLocaleString()}
           subtitle="Validation partition batch"
           icon={ShieldCheck}
-          trend={`${totalAlerts} flagged alerts (14.4%)`}
+          trend={`${totalAlerts} flagged alerts (${((totalAlerts / Math.max(1, totalScoredTx)) * 100).toFixed(1)}%)`}
           color="indigo"
         />
 
@@ -146,25 +148,25 @@ export default function ShadowDashboard() {
           value={totalAlerts.toLocaleString()}
           subtitle="Risk score ≥ 40.0"
           icon={Clock}
-          trend={`${summary?.highRiskAlerts || 39} High Risk (${summary?.fraudRatePercent || 27.1}% of alerts)`}
+          trend={`${highRiskAlerts} High Risk (${summary?.fraudRatePercent || ((highRiskAlerts / Math.max(1, totalAlerts)) * 100).toFixed(1)}% of alerts)`}
           color="amber"
         />
 
         <KpiCard
           title="High Risk Alerts (≥ 75.0)"
-          value={(summary?.highRiskAlerts || 39).toLocaleString()}
+          value={highRiskAlerts.toLocaleString()}
           subtitle="Priority analyst escalation"
           icon={AlertTriangle}
-          trend="3.9% of scored transactions"
+          trend={`${((highRiskAlerts / Math.max(1, totalScoredTx)) * 100).toFixed(1)}% of scored transactions`}
           color="rose"
         />
 
         <KpiCard
           title="Safe Low Risk (< 40.0)"
-          value={(summary?.lowRiskAlerts || 856).toLocaleString()}
+          value={lowRiskAlerts.toLocaleString()}
           subtitle="Non-alerted transactions"
           icon={CheckCircle2}
-          trend="85.6% auto-cleared"
+          trend={`${((lowRiskAlerts / Math.max(1, totalScoredTx)) * 100).toFixed(1)}% auto-cleared`}
           color="emerald"
         />
       </div>

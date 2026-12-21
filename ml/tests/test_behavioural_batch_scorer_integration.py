@@ -21,26 +21,47 @@ TESTS_DIR = os.path.dirname(__file__)
 ML_DIR = os.path.abspath(os.path.join(TESTS_DIR, ".."))
 PROTOTYPE_DIR = os.path.join(ML_DIR, "kaggle_prototype")
 
+sys.path.insert(0, ML_DIR)
 sys.path.insert(0, PROTOTYPE_DIR)
 
-from input_validator import (
-    validate_raw_transaction_input,
-    get_required_raw_columns,
-    SchemaValidationError
-)
-from explanation_adapter import (
-    format_feature_description,
-    get_feature_display_title,
-    determine_primary_risk_driver,
-    adapt_single_explanation,
-    adapt_global_importance
-)
-from behavioural_batch_scorer import (
-    BehaviouralBatchScorer,
-    BatchExecutionResult,
-    CalibratorIncompatibilityError
-)
-from kaggle_feature_pipeline import load_feature_columns
+try:
+    from kaggle_prototype.input_validator import (
+        validate_raw_transaction_input,
+        get_required_raw_columns,
+        SchemaValidationError
+    )
+    from kaggle_prototype.explanation_adapter import (
+        format_feature_description,
+        get_feature_display_title,
+        determine_primary_risk_driver,
+        adapt_single_explanation,
+        adapt_global_importance
+    )
+    from kaggle_prototype.behavioural_batch_scorer import (
+        BehaviouralBatchScorer,
+        BatchExecutionResult,
+        CalibratorIncompatibilityError
+    )
+    from kaggle_prototype.kaggle_feature_pipeline import load_feature_columns
+except ImportError:
+    from input_validator import (
+        validate_raw_transaction_input,
+        get_required_raw_columns,
+        SchemaValidationError
+    )
+    from explanation_adapter import (
+        format_feature_description,
+        get_feature_display_title,
+        determine_primary_risk_driver,
+        adapt_single_explanation,
+        adapt_global_importance
+    )
+    from behavioural_batch_scorer import (
+        BehaviouralBatchScorer,
+        BatchExecutionResult,
+        CalibratorIncompatibilityError
+    )
+    from kaggle_feature_pipeline import load_feature_columns
 
 
 def create_synthetic_raw_dataframe(n_rows=5, base_dt=1000):
@@ -175,7 +196,7 @@ class TestCausalLeakagePrevention(unittest.TestCase):
         """Transactions passed out of order must be sorted by (TransactionDT, TransactionID)."""
         df = create_synthetic_raw_dataframe(n_rows=3)
         # Reverse order: t=1002, t=1001, t=1000
-        df_reversed = df.iloc[::-1].copy().reset_index(drop=True)
+        df_reversed = pd.DataFrame(df.iloc[::-1].copy().reset_index(drop=True))
         features = self.scorer.extract_features(df_reversed)
 
         # After extraction, features must be chronologically ordered
@@ -273,17 +294,26 @@ class TestExplanationAdapter(unittest.TestCase):
         self.assertIn("primary_risk_driver", doc)
 
         # Check positive drivers only have shap_value > 0
-        for item in doc["positive_drivers"]:
+        positive_drivers = doc["positive_drivers"]
+        assert isinstance(positive_drivers, list)
+        for item in positive_drivers:
+            assert isinstance(item, dict)
             self.assertGreater(item["shap_value"], 0)
             self.assertEqual(item["impact"], "INCREASES_RISK")
 
         # Check negative drivers only have shap_value < 0
-        for item in doc["negative_drivers"]:
+        negative_drivers = doc["negative_drivers"]
+        assert isinstance(negative_drivers, list)
+        for item in negative_drivers:
+            assert isinstance(item, dict)
             self.assertLess(item["shap_value"], 0)
             self.assertEqual(item["impact"], "DECREASES_RISK")
 
         # Check TopFactor structure
-        top_factor = doc["top_factors"][0]
+        top_factors = doc["top_factors"]
+        assert isinstance(top_factors, list)
+        top_factor = top_factors[0]
+        assert isinstance(top_factor, dict)
         self.assertIn("feature", top_factor)
         self.assertIn("value", top_factor)
         self.assertIn("shap_value", top_factor)

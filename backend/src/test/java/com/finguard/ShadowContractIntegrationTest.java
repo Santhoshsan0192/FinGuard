@@ -1,7 +1,6 @@
 package com.finguard;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.finguard.dto.DashboardSummaryDto;
 import com.finguard.model.*;
 import com.finguard.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +13,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Verifies end-to-end data contracts between the Python 397-feature Kaggle behavioural
  * scorer outputs, Spring Boot DTOs, and shadow REST endpoints without writing to MongoDB.
  */
-@SpringBootTest
+@SpringBootTest(properties = {"finguard.shadow.mode=in-memory"})
 @AutoConfigureMockMvc
 @SuppressWarnings("null")
 public class ShadowContractIntegrationTest {
@@ -42,10 +40,14 @@ public class ShadowContractIntegrationTest {
     private JwtTokenProvider tokenProvider;
 
     private String analystToken;
+    private String adminToken;
+    private String userToken;
 
     @BeforeEach
     public void setUp() {
         analystToken = "Bearer " + tokenProvider.generateToken("analyst", List.of("ROLE_ANALYST"));
+        adminToken = "Bearer " + tokenProvider.generateToken("admin", List.of("ROLE_ADMIN"));
+        userToken = "Bearer " + tokenProvider.generateToken("analyst", List.of("ROLE_USER"));
     }
 
     @Test
@@ -345,5 +347,25 @@ public class ShadowContractIntegrationTest {
         mockMvc.perform(get("/api/shadow/alerts")
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Security: Authenticated JWT with ROLE_USER is rejected with 403 Forbidden from /api/shadow/summary")
+    public void testShadowEndpointForbiddenForRoleUser() throws Exception {
+        mockMvc.perform(get("/api/shadow/summary")
+                .header("Authorization", userToken)
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Security: Authenticated JWT with ROLE_ADMIN is accepted with 200 OK for /api/shadow/summary")
+    public void testShadowSummaryEndpointWithAdminRole() throws Exception {
+        mockMvc.perform(get("/api/shadow/summary")
+                .header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalTransactionsScored", is(1000)))
+                .andExpect(jsonPath("$.batchInfo.modelVersion", is("XGBoost-v3.0-behavioural-397")));
     }
 }

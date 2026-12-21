@@ -1,0 +1,50 @@
+{
+  "status": "SUCCESS",
+  "timestamp": "2026-10-23T06:40:27.900488+00:00",
+  "batch_id": "SHADOW-PHASE7B-TEST-0001",
+  "target_database": "finguard_shadow",
+  "production_database": "finguard",
+  "transaction_count": 20,
+  "first_transaction_id": 3459432,
+  "last_transaction_id": 3459451,
+  "persisted_counts": {
+    "batches": 1,
+    "transactions": 20,
+    "risk_scores": 20,
+    "alerts": 2,
+    "explanations": 20
+  },
+  "breakdown": {
+    "high_risk": 1,
+    "medium_risk": 1,
+    "low_risk": 18
+  },
+  "calibration_metadata": {
+    "calibration_method": "NONE_RAW_MIRROR",
+    "is_calibrated": false,
+    "note": "397-feature model operates on raw sigmoid probabilities; finguard_calibrator.joblib bypassed."
+  },
+  "idempotence_verified": true,
+  "production_database_untouched": true,
+  "production_baseline_comparison": {
+    "pre": {
+      "batches": 3,
+      "transactions": 8800,
+      "risk_scores": 8800,
+      "alerts": 6740,
+      "explanations": 8800,
+      "customers": 120,
+      "users": 2
+    },
+    "post": {
+      "batches": 3,
+      "transactions": 8800,
+      "risk_scores": 8800,
+      "alerts": 6740,
+      "explanations": 8800,
+      "customers": 120,
+      "users": 2
+    },
+    "identical": true
+  }
+}

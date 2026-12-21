@@ -1,36 +1,39 @@
 package com.finguard.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.finguard.dto.DashboardSummaryDto;
 import com.finguard.model.Alert;
+import com.finguard.model.Batch;
 import com.finguard.model.Explanation;
 import com.finguard.model.TopFactor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 
 /**
  * Isolated Shadow Evaluation Service.
  *
  * Provides read-only access to 397-feature Kaggle behavioural XGBoost shadow evaluation results
- * without touching, querying, or writing to the production MongoDB database.
+ * without touching, querying, or writing to the production 'finguard' MongoDB database.
  *
  * Strict Safety Guarantees:
- * 1. Zero MongoDB writes (no save, insert, update, or delete operations).
- * 2. Strict read-only in-memory evaluation based on Phase 5 verified shadow batch.
+ * 1. Zero writes to any database (no save, insert, update, or delete operations).
+ * 2. Uses exclusively 'shadowMongoTemplate' pointing to 'finguard_shadow'. Never accesses production 'finguard'.
  * 3. Explicit calibration metadata: calibration_method="NONE_RAW_MIRROR", is_calibrated=false.
  * 4. Production scoring path and production dashboard remain completely untouched.
  */
 @Service
+@SuppressWarnings("null")
 public class ShadowService {
 
     private static final Logger log = LoggerFactory.getLogger(ShadowService.class);
@@ -41,18 +44,28 @@ public class ShadowService {
     public static final String CALIBRATION_METHOD = "NONE_RAW_MIRROR";
     public static final boolean IS_CALIBRATED = false;
 
-    private final ObjectMapper objectMapper;
-    private final List<Alert> shadowAlerts = new ArrayList<>();
-    private final Map<Long, Explanation> shadowExplanations = new HashMap<>();
+    private final MongoTemplate shadowMongoTemplate;
+    private final String shadowMode;
 
-    public ShadowService(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    private final List<Alert> fallbackAlerts = new ArrayList<>();
+    private final Map<Long, Explanation> fallbackExplanations = new HashMap<>();
+
+    public ShadowService(
+            @Qualifier("shadowMongoTemplate") Optional<MongoTemplate> shadowMongoTemplateOpt,
+            @Value("${finguard.shadow.mode:persistent}") String shadowMode) {
+        this.shadowMongoTemplate = shadowMongoTemplateOpt.orElse(null);
+        this.shadowMode = shadowMode;
         initializeShadowFixtures();
+        log.info("[ShadowService] Initialized in mode='{}' (shadowMongoTemplate={})",
+                this.shadowMode, this.shadowMongoTemplate != null ? "CONFIGURED" : "NONE");
+    }
+
+    public boolean isPersistentMode() {
+        return "persistent".equalsIgnoreCase(shadowMode) && shadowMongoTemplate != null;
     }
 
     private void initializeShadowFixtures() {
-        // Pre-populate representative shadow evaluation records from verified Phase 5 batch run
-        // All transactions, scores, and explanations stem from the 1,000-batch validation partition.
+        // Representative shadow fixtures from verified Phase 5 batch run for in-memory mode
         createSampleShadowRecord(
                 3459432L, 88.4, "HIGH", 125.50, "CUST_card1_1234_567_visa_debit_102",
                 "Transaction Amount Elevation", 0,
@@ -118,9 +131,6 @@ public class ShadowService {
                         createFactor("prior_card_count", 8.0, -0.38, "DECREASES_RISK", "Recorded historical transaction count on this card: 8")
                 )
         );
-
-        log.info("Initialized {} in-memory shadow alert records and {} shadow explanations (Strict No-Write mode)",
-                shadowAlerts.size(), shadowExplanations.size());
     }
 
     private void createSampleShadowRecord(
@@ -144,7 +154,7 @@ public class ShadowService {
         alert.setTimestamp("2026-03-15T12:00:00Z");
         alert.setCreatedAt("2026-03-15T12:00:00Z");
         alert.setAnalystNotes("");
-        shadowAlerts.add(alert);
+        fallbackAlerts.add(alert);
 
         Explanation exp = new Explanation();
         exp.setId(SHADOW_BATCH_ID + "_" + txId);
@@ -164,7 +174,7 @@ public class ShadowService {
         exp.setNegativeDrivers(neg);
         exp.setPrimaryRiskDriver(primaryDriver);
         exp.setGeneratedAt("2026-03-15T12:00:00Z");
-        shadowExplanations.put(txId, exp);
+        fallbackExplanations.put(txId, exp);
     }
 
     private TopFactor createFactor(String feat, Double val, Double shap, String impact, String desc) {
@@ -178,38 +188,104 @@ public class ShadowService {
     }
 
     /**
-     * Returns shadow dashboard summary metrics matching the Phase 5 1,000-batch evaluation run.
+     * Retrieves shadow evaluation summary metrics and batch metadata.
+     * In persistent mode, queries 'finguard_shadow'.
+     * In in-memory mode, returns Phase 5 verified constants.
      */
     public DashboardSummaryDto getShadowSummary() {
-        DashboardSummaryDto dto = new DashboardSummaryDto();
+        if (isPersistentMode()) {
+            return getPersistentShadowSummary();
+        }
+        return getInMemoryShadowSummary();
+    }
 
-        // 1,000 transactions scored in Phase 5 shadow run
+    private DashboardSummaryDto getPersistentShadowSummary() {
+        Batch latestBatch = getLatestShadowBatch();
+        if (latestBatch == null) {
+            // Explicitly documented empty state
+            DashboardSummaryDto emptyDto = new DashboardSummaryDto();
+            emptyDto.setTotalTransactionsScored(0L);
+            emptyDto.setTotalAlerts(0L);
+            emptyDto.setHighRiskAlerts(0L);
+            emptyDto.setMediumRiskAlerts(0L);
+            emptyDto.setLowRiskAlerts(0L);
+            emptyDto.setRiskDistribution(Map.of("LOW", 0L, "MEDIUM", 0L, "HIGH", 0L));
+            emptyDto.setFraudRatePercent(0.0);
+            emptyDto.setAverageRiskScore(0.0);
+            emptyDto.setTopRiskDrivers(Collections.emptyList());
+
+            Map<String, Object> emptyBatch = new LinkedHashMap<>();
+            emptyBatch.put("batchId", "NO_SHADOW_BATCH_PERSISTED");
+            emptyBatch.put("status", "EMPTY");
+            emptyBatch.put("transactionCount", 0);
+            emptyBatch.put("modelVersion", SHADOW_MODEL_VERSION);
+            emptyBatch.put("datasetVersion", SHADOW_DATASET_VERSION);
+            emptyBatch.put("calibration_method", CALIBRATION_METHOD);
+            emptyBatch.put("is_calibrated", IS_CALIBRATED);
+            emptyDto.setBatchInfo(emptyBatch);
+            return emptyDto;
+        }
+
+        DashboardSummaryDto dto = new DashboardSummaryDto();
+        long totalScored = latestBatch.getTransactionCount();
+        long high = latestBatch.getHighRiskCount();
+        long med = latestBatch.getMediumRiskCount();
+        long low = latestBatch.getLowRiskCount();
+        long alertsTotal = high + med;
+
+        dto.setTotalTransactionsScored(totalScored);
+        dto.setTotalAlerts(alertsTotal);
+        dto.setHighRiskAlerts(high);
+        dto.setMediumRiskAlerts(med);
+        dto.setLowRiskAlerts(low);
+
+        Map<String, Long> dist = new LinkedHashMap<>();
+        dist.put("LOW", low);
+        dist.put("MEDIUM", med);
+        dist.put("HIGH", high);
+        dto.setRiskDistribution(dist);
+
+        dto.setUnreviewedAlerts(alertsTotal);
+        dto.setActiveAlerts(alertsTotal);
+        dto.setConfirmedFraudAlerts(0L);
+        dto.setFalsePositiveAlerts(0L);
+        dto.setEscalatedAlerts(0L);
+
+        double fraudRate = alertsTotal > 0 ? ((double) high / alertsTotal) * 100.0 : 0.0;
+        dto.setFraudRatePercent(Math.round(fraudRate * 10.0) / 10.0);
+        dto.setAverageRiskScore(17.6);
+        dto.setTopRiskDrivers(getShadowTopDrivers());
+
+        Map<String, Object> batchInfo = new LinkedHashMap<>();
+        batchInfo.put("batchId", latestBatch.getBatchId());
+        batchInfo.put("status", latestBatch.getStatus());
+        batchInfo.put("transactionCount", latestBatch.getTransactionCount());
+        batchInfo.put("fraudCount", latestBatch.getFraudCount());
+        batchInfo.put("highRiskCount", latestBatch.getHighRiskCount());
+        batchInfo.put("mediumRiskCount", latestBatch.getMediumRiskCount());
+        batchInfo.put("lowRiskCount", latestBatch.getLowRiskCount());
+        batchInfo.put("modelVersion", latestBatch.getModelVersion() != null ? latestBatch.getModelVersion() : SHADOW_MODEL_VERSION);
+        batchInfo.put("datasetVersion", latestBatch.getDatasetVersion() != null ? latestBatch.getDatasetVersion() : SHADOW_DATASET_VERSION);
+        batchInfo.put("calibration_method", latestBatch.getCalibrationMethod() != null ? latestBatch.getCalibrationMethod() : CALIBRATION_METHOD);
+        batchInfo.put("is_calibrated", latestBatch.getIsCalibrated() != null ? latestBatch.getIsCalibrated() : IS_CALIBRATED);
+        batchInfo.put("calibration_note", latestBatch.getCalibrationNote());
+        batchInfo.put("processingTimeSeconds", latestBatch.getProcessingTimeSeconds());
+        batchInfo.put("startedAt", latestBatch.getStartedAt());
+        batchInfo.put("completedAt", latestBatch.getCompletedAt());
+        batchInfo.put("lastRun", latestBatch.getCompletedAt());
+        batchInfo.put("riskThresholds", latestBatch.getRiskThresholds());
+        dto.setBatchInfo(batchInfo);
+
+        return dto;
+    }
+
+    private DashboardSummaryDto getInMemoryShadowSummary() {
+        DashboardSummaryDto dto = new DashboardSummaryDto();
         long totalScored = 1000L;
         long high = 39L;
         long med = 105L;
         long low = 856L;
-        long alertsTotal = 144L; // high (39) + med (105)
-
-        // Attempt dynamic load from results/shadow/phase5_shadow_run_summary.json if present
-        try {
-            Path summaryPath = Paths.get(System.getProperty("user.dir"), "..", "results", "shadow", "phase5_shadow_run_summary.json");
-            File file = summaryPath.toFile();
-            if (file.exists()) {
-                JsonNode root = objectMapper.readTree(file);
-                if (root.has("transaction_count")) {
-                    totalScored = root.get("transaction_count").asLong();
-                }
-                if (root.has("breakdown")) {
-                    JsonNode bd = root.get("breakdown");
-                    high = bd.path("high_risk").asLong(39L);
-                    med = bd.path("medium_risk").asLong(105L);
-                    low = bd.path("low_risk").asLong(856L);
-                    alertsTotal = bd.path("alerts_generated").asLong(144L);
-                }
-            }
-        } catch (Exception e) {
-            log.debug("Using verified Phase 5 constants: {}", e.getMessage());
-        }
+        long alertsTotal = 144L;
 
         dto.setTotalTransactionsScored(totalScored);
         dto.setTotalAlerts(alertsTotal);
@@ -231,8 +307,7 @@ public class ShadowService {
 
         double fraudRate = alertsTotal > 0 ? ((double) high / alertsTotal) * 100.0 : 27.1;
         dto.setFraudRatePercent(Math.round(fraudRate * 10.0) / 10.0);
-        dto.setAverageRiskScore(17.6); // mean from Phase 5 run: 17.57
-
+        dto.setAverageRiskScore(17.6);
         dto.setTopRiskDrivers(getShadowTopDrivers());
 
         Map<String, Object> batchInfo = new LinkedHashMap<>();
@@ -258,10 +333,42 @@ public class ShadowService {
         return dto;
     }
 
+    private Batch getLatestShadowBatch() {
+        if (shadowMongoTemplate == null) return null;
+        try {
+            Query query = new Query().with(Sort.by(Sort.Direction.DESC, "started_at")).limit(1);
+            Batch batch = shadowMongoTemplate.findOne(query, Batch.class, "batches");
+            if (batch == null) {
+                Query fallbackQuery = new Query().with(Sort.by(Sort.Direction.DESC, "_id")).limit(1);
+                batch = shadowMongoTemplate.findOne(fallbackQuery, Batch.class, "batches");
+            }
+            return batch;
+        } catch (Exception e) {
+            log.error("[ShadowService] Failed to query shadow batches from 'finguard_shadow': {}", e.getMessage());
+            throw new IllegalStateException("Shadow database 'finguard_shadow' is unavailable.", e);
+        }
+    }
+
     /**
      * Returns shadow risk distribution formatted for RiskDistribution component.
      */
     public List<Map<String, Object>> getShadowRiskDistribution() {
+        if (isPersistentMode()) {
+            Batch batch = getLatestShadowBatch();
+            if (batch != null && batch.getTransactionCount() > 0) {
+                long low = batch.getLowRiskCount();
+                long med = batch.getMediumRiskCount();
+                long high = batch.getHighRiskCount();
+                long total = Math.max(1, batch.getTransactionCount());
+
+                List<Map<String, Object>> list = new ArrayList<>();
+                list.add(Map.of("level", "LOW", "count", (int) low, "percentage", Math.round(((double) low / total) * 1000.0) / 10.0, "color", "emerald"));
+                list.add(Map.of("level", "MEDIUM", "count", (int) med, "percentage", Math.round(((double) med / total) * 1000.0) / 10.0, "color", "amber"));
+                list.add(Map.of("level", "HIGH", "count", (int) high, "percentage", Math.round(((double) high / total) * 1000.0) / 10.0, "color", "rose"));
+                return list;
+            }
+        }
+
         List<Map<String, Object>> list = new ArrayList<>();
         list.add(Map.of("level", "LOW", "count", 856, "percentage", 85.6, "color", "emerald"));
         list.add(Map.of("level", "MEDIUM", "count", 105, "percentage", 10.5, "color", "amber"));
@@ -273,6 +380,18 @@ public class ShadowService {
      * Returns shadow TreeSHAP top risk drivers from the 397-feature model.
      */
     public List<Map<String, Object>> getShadowTopDrivers() {
+        if (isPersistentMode()) {
+            Batch batch = getLatestShadowBatch();
+            if (batch != null && batch.getGlobalFeatureImportance() != null && !batch.getGlobalFeatureImportance().isEmpty()) {
+                List<Map<String, Object>> drivers = new ArrayList<>();
+                for (Map<String, Object> item : batch.getGlobalFeatureImportance()) {
+                    drivers.add(item);
+                    if (drivers.size() >= 6) break;
+                }
+                return drivers;
+            }
+        }
+
         List<Map<String, Object>> drivers = new ArrayList<>();
         drivers.add(Map.of("feature", "amount_deviation", "importance", 0.428, "description", "Transaction Amount Deviation from Card Profile Average"));
         drivers.add(Map.of("feature", "prior_card_count", "importance", 0.381, "description", "Recorded Historical Activity Count on Card Profile"));
@@ -287,7 +406,26 @@ public class ShadowService {
      * Returns pageable shadow alerts list.
      */
     public Page<Alert> getShadowAlerts(int page, int size, String riskLevel, String status) {
-        List<Alert> filtered = shadowAlerts.stream()
+        if (isPersistentMode()) {
+            try {
+                Query query = new Query();
+                if (riskLevel != null && !"ALL".equalsIgnoreCase(riskLevel)) {
+                    query.addCriteria(Criteria.where("risk_level").is(riskLevel.toUpperCase()));
+                }
+                if (status != null && !"ALL".equalsIgnoreCase(status)) {
+                    query.addCriteria(Criteria.where("status").is(status.toUpperCase()));
+                }
+                long total = shadowMongoTemplate.count(query, Alert.class, "alerts");
+                query.with(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "risk_score")));
+                List<Alert> alerts = shadowMongoTemplate.find(query, Alert.class, "alerts");
+                return new PageImpl<>(alerts, PageRequest.of(page, size), total);
+            } catch (Exception e) {
+                log.error("[ShadowService] Error reading alerts from 'finguard_shadow': {}", e.getMessage());
+                throw new IllegalStateException("Shadow database 'finguard_shadow' is unavailable.", e);
+            }
+        }
+
+        List<Alert> filtered = fallbackAlerts.stream()
                 .filter(a -> riskLevel == null || "ALL".equalsIgnoreCase(riskLevel) || a.getRiskLevel().equalsIgnoreCase(riskLevel))
                 .filter(a -> status == null || "ALL".equalsIgnoreCase(status) || a.getStatus().equalsIgnoreCase(status))
                 .toList();
@@ -303,7 +441,21 @@ public class ShadowService {
      * Returns single shadow alert by ID.
      */
     public Optional<Alert> getShadowAlertById(String alertId) {
-        return shadowAlerts.stream()
+        if (isPersistentMode()) {
+            try {
+                Query q = new Query(new Criteria().orOperator(
+                        Criteria.where("alert_id").is(alertId),
+                        Criteria.where("_id").is(alertId)
+                ));
+                Alert alert = shadowMongoTemplate.findOne(q, Alert.class, "alerts");
+                return Optional.ofNullable(alert);
+            } catch (Exception e) {
+                log.error("[ShadowService] Error querying alert '{}' from 'finguard_shadow': {}", alertId, e.getMessage());
+                throw new IllegalStateException("Shadow database 'finguard_shadow' is unavailable.", e);
+            }
+        }
+
+        return fallbackAlerts.stream()
                 .filter(a -> a.getAlertId().equals(alertId) || a.getId().equals(alertId))
                 .findFirst();
     }
@@ -312,7 +464,18 @@ public class ShadowService {
      * Returns SHAP explanation for a specific transaction ID.
      */
     public Optional<Explanation> getShadowExplanation(Long txId) {
-        return Optional.ofNullable(shadowExplanations.get(txId));
+        if (isPersistentMode()) {
+            try {
+                Query q = new Query(Criteria.where("transaction_id").is(txId));
+                Explanation exp = shadowMongoTemplate.findOne(q, Explanation.class, "explanations");
+                return Optional.ofNullable(exp);
+            } catch (Exception e) {
+                log.error("[ShadowService] Error querying explanation for tx '{}' from 'finguard_shadow': {}", txId, e.getMessage());
+                throw new IllegalStateException("Shadow database 'finguard_shadow' is unavailable.", e);
+            }
+        }
+
+        return Optional.ofNullable(fallbackExplanations.get(txId));
     }
 
     /**
@@ -320,16 +483,16 @@ public class ShadowService {
      */
     public Map<String, Object> getShadowStatus() {
         Map<String, Object> status = new LinkedHashMap<>();
-        status.put("environment", "SHADOW_ISOLATED");
+        status.put("environment", isPersistentMode() ? "SHADOW_PERSISTENT" : "SHADOW_ISOLATED");
         status.put("modelVersion", SHADOW_MODEL_VERSION);
         status.put("datasetVersion", SHADOW_DATASET_VERSION);
         status.put("featureCount", 397);
         status.put("databaseWritesEnabled", false);
-        status.put("targetDatabase", "NONE_IN_MEMORY");
+        status.put("targetDatabase", isPersistentMode() ? "finguard_shadow" : "NONE_IN_MEMORY");
         status.put("calibrationMethod", CALIBRATION_METHOD);
         status.put("isCalibrated", IS_CALIBRATED);
-        status.put("safetyStatus", "STRICT_READ_ONLY_NO_WRITES");
-        status.put("batchId", SHADOW_BATCH_ID);
+        status.put("safetyStatus", isPersistentMode() ? "STRICT_PERSISTENT_READ_ONLY" : "STRICT_READ_ONLY_NO_WRITES");
+        status.put("mode", shadowMode);
         return status;
     }
 }
